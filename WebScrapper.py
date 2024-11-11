@@ -1,0 +1,695 @@
+import time
+import openpyxl as xl
+import os
+import win32com.client
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import Select
+from selenium.webdriver.chrome.service import Service
+from selenium.webdriver.chrome.options import Options
+from webdriver_manager.chrome import ChromeDriverManager
+from selenium.webdriver.common.keys import Keys
+from datetime import date
+from datetime import datetime
+from selenium.webdriver.chrome.service import Service
+from selenium_stealth import stealth
+
+file = "Fidelity.xlsm"
+filelocation = "\\" + "\\" + "192.168.2.20" + "\\Documents\\"
+Homeenv = "C:\\Users\\akdsh\\"
+
+def removefile(filename):
+    # If file exists, delete it.
+    if os.path.isfile(filename):
+        os.remove(filename)
+    else:
+        # If it fails, inform the user.
+        print("Error: %s file not found" % filename)
+
+def copynpaste(linkselect, sheetname):
+    time.sleep(4)
+    linkselect.send_keys(Keys.CONTROL, 'a')  # select all the text
+    linkselect.send_keys(Keys.CONTROL, 'c')  # copy it
+    process_workbook(filelocation + file, sheetname)
+
+def worksheetcopyab(srcFile, toFile, srcwksht,towksht):
+    # Open up both excel files in order to initiate a copy
+    print("Copying data from "+ srcFile + " to " + toFile)
+    xol = win32com.client.Dispatch("Excel.Application")  # instantiate excel app
+    xol.Visible = True
+    xl = win32com.client.Dispatch("Excel.Application")  # instantiate excel app
+    xl.Visible = True
+    wb = xl.Workbooks.Open(toFile)
+    ws = wb.Worksheets(towksht)
+    wob = xol.Workbooks.Open(srcFile)
+    wos = wob.Worksheets(srcwksht)
+    wos.select
+    wos.Range("A1:AA500").select
+    wos.Range("A1:AA500").copy
+    wos.Copy
+    xol.Selection.Copy(Destination=wb.Worksheets(towksht).Range("A1"))
+    time.sleep(5)
+    wb.save
+    xol.Application.Quit()
+    xl.Application.Quit()
+    time.sleep(5)
+    # Delete the Barclay file that was created
+    removefile(srcFile)
+
+def elementclicker(Webpage, XpathFilter,  SrchCriteria, SrchAttrib, Itercount, JavaClick):
+    time.sleep(1)
+    print("Initiating Element Clicker for Search Criteria: " + SrchCriteria)
+    links = Webpage.find_elements("xpath", XpathFilter)
+    i = 1
+    for link in links:
+        if SrchCriteria in link.get_attribute(SrchAttrib):
+            print("found link iteration " + str(Itercount) + " of: " + link.get_attribute(SrchAttrib))
+            if i == Itercount:
+                if JavaClick:
+                    Webpage.execute_script("arguments[0].click();", link)
+                else:
+                    link.click()
+                break
+            i = i + 1
+    time.sleep(1)
+    #innerHTML will search for text on the actual webpage
+    #class will search for a particular class name
+    #Xpath can be //button, //* all elements, //a[@href] for all h references
+
+def process_workbook(filename, sheetname):
+    # this requires pip install pywin32
+    # open up excel to make it visible
+    xl = win32com.client.Dispatch("Excel.Application")  # instantiate excel app
+    xl.Visible = True
+    wb = xl.Workbooks.Open(filename)
+    ws = wb.Worksheets(sheetname)
+    ws.select
+    # this does not seem to be working
+    ws.Cells.Clear
+    ws.UsedRange.Delete
+    # will run macro instead
+    xl.Application.Run(file + '!' + 'Module1.'+ 'Clearsheet')
+    ws.Range("A1").select
+
+    ws.paste
+    wb.save
+    xl.Application.Quit()
+
+def engagestealth():
+    options = Options()
+    options.add_argument("start-maximized")
+    options.add_experimental_option("excludeSwitches", ["enable-automation"])
+    options.add_experimental_option('useAutomationExtension', False)
+    s = Service(
+        Homeenv + '.wdm\\drivers\\chromedriver\\win64\\120.0.6099.109\\chromedriver-win32\\chromedriver.exe')
+    driver = webdriver.Chrome(service=s, options=options)
+    # Selenium Stealth settings
+    stealth(driver,
+            languages=["en-US", "en"],
+            vendor="Google Inc.",
+            platform="Win32",
+            webgl_vendor="Intel Inc.",
+            renderer="Intel Iris OpenGL Engine",
+            fix_hairline=True,
+            )
+    return driver
+
+def chase(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(4)
+    # get through login requirements
+    'Switch over to login frame'
+    driver.switch_to.frame("logonbox")
+    print(webpage)
+    print(driver.title)
+    LoginName = driver.find_element("id","userId")
+    #LoginName.clear()
+    LoginName.send_keys("dunlap75")
+    Pword = driver.find_element("id","password")
+    #Pword.clear()
+    Pword.send_keys("AdK#rNoJ7Z4@tT")
+    time.sleep(2)
+    #site = int(input("Manually sign in and enter a number to continue: "))
+    SubmitButton = driver.find_element("id", "signin-button")
+    SubmitButton.click()
+    # driver.switch_to.defaultContent()
+    # Switch selenium to new page 0 is the 1st tab 1 = second tab
+    time.sleep(5)
+    driver.switch_to.window(driver.window_handles[0])
+    print(driver.title)
+
+    # Copy all of the account positions to excel
+    mylnk = driver.find_element("id", "requestAccounts")
+    copynpaste(mylnk, 'ChasePos')
+    time.sleep(3)
+    # Have to refresh to clear previous selection
+    driver.refresh()
+    time.sleep(2)
+
+    # get Checking Data
+    driver.get("https://secure.chase.com/web/auth/dashboard#/dashboard/summary/63017334/DDA/CHK")
+    time.sleep(4)
+    mylnk = driver.find_element("id", "requestAccounts")
+    copynpaste(mylnk, 'ChaseCheck')
+    time.sleep(4)
+
+    # get Savings Data
+    # Go back to accounts page
+    driver.get("https://secure.chase.com/web/auth/dashboard#/dashboard/summary/63846602/DDA/SAV")
+    time.sleep(2)
+    mylnk = driver.find_element("id", "requestAccounts")
+    copynpaste(mylnk,'ChaseSavings')
+    time.sleep(4)
+
+    # get Credit Card Data
+    driver.get("https://secure.chase.com/web/auth/dashboard#/dashboard/overview/index;flyout=accountSummary,991792665,CARD,BAC,microApp")
+    time.sleep(4)
+    # Change Dropdown Selection
+    driver.switch_to.window(driver.window_handles[0])
+    time.sleep(6)
+    # Trigger dropdown bar and the click on selection
+    select = driver.find_element("id", "transactionTypeOptions")
+    select.click()
+    time.sleep(2)
+    select = driver.find_element("id", "item-0-YEAR_TO_DATE")
+    select.click()
+    mylnk = driver.find_element("id", "slideIn-accountSummaryAction-requestCardPayment")
+    copynpaste(mylnk,'ChaseCredit')
+
+    # get Chase Sapphire Card Data
+    driver.get("https://secure.chase.com/web/auth/dashboard#/dashboard/overview/index;flyout=accountSummary,1057336734,CARD,BAC,microApp")
+    time.sleep(4)
+    # Change Dropdown Selection
+    driver.switch_to.window(driver.window_handles[0])
+    time.sleep(6)
+    # Trigger dropdown bar and the click on selection
+    select = driver.find_element("id", "transactionTypeOptions")
+    select.click()
+    time.sleep(2)
+    select = driver.find_element("id", "item-0-YEAR_TO_DATE")
+    select.click()
+    mylnk = driver.find_element("id", "slideIn-accountSummaryAction-requestCardPayment")
+    copynpaste(mylnk,'ChaseSapphire')
+
+def BOA(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(4)
+    print(webpage)
+    print(driver.title)
+    # get through login requirements
+    LoginName = driver.find_element("name", "onlineId1")
+    #LoginName.clear()
+    LoginName.send_keys("crdunlap07")
+    Pword = driver.find_element("name", "passcode1")
+    #Pword.clear()
+    Pword.send_keys("@Ba19Dun@")
+    time.sleep(2)
+
+    elementclicker(driver, "//button", "Log In", "innerHTML", 1, True)
+    #site = input("Manually push in log in button and then continue here with a number: ")
+
+    time.sleep(6)
+    # Set driver to resulting website change
+    driver.switch_to.window(driver.window_handles[0])
+    print(driver.title)
+    mylnk = driver.find_element("name", "CCA_seeAllTransactions")
+    # Since this webpage is Javascript, I couldnot just use the click operation
+    driver.execute_script("arguments[0].click();", mylnk)
+
+    TDte = date.today().day
+
+    if 1 == 1:
+        print("Selected Latest Data")
+    else:
+        #Try to select by last statement
+        TMth = datetime.now().strftime('%B')
+        TYr = str(date.today().year)
+        Selector = TMth + " 20, " + TYr
+        print(Selector)
+        select = Select(driver.find_element("id", "goto_select_trans_top"))
+        select.select_by_visible_text(Selector)
+
+    # We have to regain the element bucause the execute script makes the prior element stale
+    src_elem = driver.find_element("name", "sort_by_date")
+    copynpaste(src_elem,'BoA')
+
+def HSA(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(4)
+    print(webpage)
+    print(driver.title)
+    # get through login requirements
+    LoginName = driver.find_element("name", "ctl00$ctl00$PageContent$Body$LoginPageCustomContent$ctl01$txtUsername$ctl01")
+    LoginName.clear()
+    LoginName.send_keys("adunlap")
+    SubmitButton = driver.find_element("id", "ctl00_ctl00_PageContent_Body_LoginPageCustomContent_ctl01_btnNext_panel")
+    SubmitButton.click()
+    Pword = driver.find_element("id", "ctl00_ctl00_PageContent_Body_LoginPageCustomContent_ctl01_txtPassword_ctl02")
+    Pword.clear()
+    Pword.send_keys("nJP&o8gA$j")
+    SubmitButton = driver.find_element("id", "ctl00_ctl00_PageContent_Body_LoginPageCustomContent_ctl01_btnLogin_panel")
+    SubmitButton.click()
+    print(driver.title)
+    time.sleep(2)
+    # Switch over to Popup frame in order to close it frame EV1Popup is the ID of the frame
+    #driver.switch_to.frame("Ev1Popup")
+    #print(driver.title)
+    #mylnk = driver.find_element("id", "ctl00_TitlePlace_imgClose")
+    #mylnk.click()
+    #time.sleep(3)
+    # Switch back to regular window
+    driver.switch_to.window(driver.window_handles[0])
+    elementclicker(driver,"//a[@href]","Cash Account","innerHTML",1,False)
+    # justselect any button
+    src_elem = driver.find_element("id", "ctl00_ctl00_ctl00_ctl00_ctl00_PageContent_Body_Body_Body_RightPanel_btnExport_panel")
+    copynpaste(src_elem, 'HSA')
+
+def Barclay(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(4)
+    print(webpage)
+    print(driver.title)
+    # get through login requirements
+    'Switch over to login frame'
+    driver.switch_to.frame("login-iframe")
+    print(webpage)
+    print(driver.title)
+    LoginName = driver.find_element("name","uxLoginForm.username")
+    LoginName.clear()
+    LoginName.send_keys("cotina10")
+    Pword = driver.find_element("id","password")
+    Pword.clear()
+    Pword.send_keys("H3lp!*Now")
+
+    time.sleep(2)
+    SubmitButton = driver.find_element("id", "loginButton")
+    SubmitButton.click()
+    time.sleep(5)
+    # for some reason it does not accept the login for the 1st time so we need to try to login in agin in a different window
+    driver.switch_to.window(driver.window_handles[0])
+    LoginName = driver.find_element("name","uxLoginForm.username")
+    LoginName.clear()
+    LoginName.send_keys("cotina10")
+    Pword = driver.find_element("id","password")
+    Pword.clear()
+    Pword.send_keys("H3lp!*Now")
+    time.sleep(2)
+    SubmitButton = driver.find_element("id", "loginButton")
+    SubmitButton.click()
+    time.sleep(15)
+    # Go to the activity page so you can select a range to download to a spreadsheet
+    driver.get("https://www.barclaycardus.com/servicing/activity")
+    SubmitButton = driver.find_element("id", "download")
+    SubmitButton.click()
+    FrmDate = driver.find_element("id","downloadFromDate_input")
+    FrmDate.clear()
+    # Create date ranges based on current date and calculations
+    if str(date.today().month) != 1:
+        FMth = "01"
+    else:
+        FMth = str(date.today().month-1)
+    FDte= "01"
+    FYr= str(date.today().year)[-2:]
+    TMth= str(date.today().month)
+    TDte= str(date.today().day)
+    TYr= str(date.today().year)[-2:]
+
+    FromD = FMth + "/" + FDte + "/" + FYr
+    ToD = TMth + "/" + TDte + "/" + TYr
+    # This is the name of the file that is downloaded from the site
+    filename = Homeenv + "Downloads" + "\\" + "CreditCard_20"+FYr+FMth+FDte+"_20"+TYr+TMth+TDte+".csv"
+    FrmDate.send_keys(FromD)
+    ToDate = driver.find_element("id","downloadToDate_input")
+    ToDate.clear()
+    ToDate.send_keys(ToD)
+    SubmitButton = driver.find_element("id", "submit_download")
+    SubmitButton.click()
+    time.sleep(6)
+    worksheetcopyab(filename,filelocation + file, "CreditCard_20"+FYr+FMth+FDte+"_20"+TYr+TMth+TDte,'Barclay' )
+
+def Fidelity(webpage,driver):
+
+    # Open chosen webpage
+    driver.get(webpage)
+    # get through login requirements
+    LoginName = driver.find_element("id", "dom-username-input")
+    LoginName.clear()
+    LoginName.send_keys("dunlapa75")
+    Pword = driver.find_element("id", "dom-pswd-input")
+    Pword.clear()
+    Pword.send_keys("ZmbQAMbFk3nuKL")
+    elementclicker(driver, "//button", "Log in", "innerHTML", 1, False)
+
+
+    time.sleep(5)
+    # Submit sent text code button
+    elementclicker(driver, "//button", "Text me the code", "innerHTML", 1, False)
+    site = int(input("Enter in a number to continue"))
+    time.sleep(3)
+    elementclicker(driver, "//a[@href]", "Positions ", "innerHTML", 1, True)
+    time.sleep(3)
+    elementclicker(driver,"//button","posweb-grid_top-download-button pvd-btn btn-anchor posweb-metrics","class",1,True)
+
+    d = datetime.now()
+    location = "C:" + "\\" + "Users" + "\\" + "akdsh" + "\\" + "Downloads" + "\\"
+    filename = d.strftime("Portfolio_Positions_%b-%d-%Y.csv")
+    sheetname = d.strftime("Portfolio_Positions_%b-%d-%Y")
+    worksheetcopyab(location + filename,filelocation + file,sheetname,"FidPositions")
+
+    SubmitButton = driver.find_element("id", "portsum-tab-activity")
+    SubmitButton.click()
+    time.sleep(4)
+    links = driver.find_elements("xpath", "//button")
+    time.sleep(1)
+    for link in links:
+        if "ao-download-dropdown-option" in link.get_attribute("class"):
+            print("found history link")
+            print(link.get_attribute("class"))
+            driver.execute_script("arguments[0].click();", link)
+            break
+    links = driver.find_elements("xpath", "//a[@href]")
+    for link in links:
+        if "Download as CSV" in link.get_attribute("innerHTML"):
+            link.click()
+            break
+
+
+
+    donelogingin = int(input("Manually hit the download icon and Press 1 when done:  "))
+    d = datetime.now()
+    location = "C:" + "\\" + "Users" + "\\" + "akdsh" + "\\" + "Downloads" + "\\"
+    filename = "Accounts_History.csv"
+    sheetname = "Accounts_History"
+    worksheetcopyab(location + filename,filelocation + file,sheetname,"FidTrans")
+def Kohls(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(4)
+    print(webpage)
+    print(driver.title)
+    # get through login requirements
+    LoginName = driver.find_element("id", "input-panel1011")
+    LoginName.clear()
+    LoginName.send_keys("cdunlap1032@gmail.com")
+    time.sleep(2)
+    SubmitButton = driver.find_element("id", "button-panel1013")
+    SubmitButton.click()
+    time.sleep(2)
+    driver.switch_to.window(driver.window_handles[0])
+
+    # site = int(input("Continue to get through images and enter a number "))
+
+
+    # time.sleep(2)
+    Pword = driver.find_element("id", "input-panel1015")
+    Pword.clear()
+    Pword.send_keys("Willow01!")
+    SubmitButton = driver.find_element("id", "button-panel1017")
+    SubmitButton.click()
+
+    site = int(input("Enter a number to continue once you are fully logged in "))
+    # Switch to Order History
+    driver.get("https://www.kohls.com/myaccount/v2/order-history.jsp")
+    driver.switch_to.window(driver.window_handles[0])
+    time.sleep(5)
+
+    # justselect any Link
+
+    links = driver.find_elements("xpath", "//a[@href]")
+    for link in links:
+          if "Orders" in link.get_attribute("innerHTML"):
+            print("found Orders")
+            copynpaste(link, 'Kohls')
+            break
+    # Need to sign out so next session starts like the last one
+    time.sleep(5)
+    SubmitButton = driver.find_element("id", "utility-nav")
+    SubmitButton.click()
+    time.sleep(3)
+    SubmitButton = driver.find_element("id", "button-baseLogOut")
+    SubmitButton.click()
+def Target(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(4)
+    print(webpage)
+    print(driver.title)
+
+    time.sleep(4)
+    LoginName = driver.find_element("id", "username")
+    LoginName.clear()
+    LoginName.send_keys("cotina10")
+    time.sleep(4)
+    Pword = driver.find_element("id", "password")
+    Pword.clear()
+    Pword.send_keys("!Sc00by!")
+    # Second sign in
+    time.sleep(4)
+    SubmitButton = driver.find_element("id", "btnLogin")
+    SubmitButton.click()
+    site = int(input("Click Sign in and then press a number:  "))
+    time.sleep(2)
+    # Go to the statements page so you can select a range to download to a spreadsheet
+    #driver.get("https://rcam.target.com/Secure#/Transaction")
+    time.sleep(4)
+    mylnk = driver.find_element("id", "PayBillButton")
+    copynpaste(mylnk,'Target')
+def JcPenney(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(10)
+    driver.switch_to.window(driver.window_handles[0])
+    print(webpage)
+    print(driver.title)
+
+    time.sleep(2)
+    LoginName = driver.find_element("id", "userId")
+    LoginName.clear()
+    LoginName.send_keys("cdunlap10")
+    time.sleep(4)
+    Pword = driver.find_element("id", "password")
+    Pword.clear()
+    Pword.send_keys("!Sc00by!")
+    time.sleep(2)
+
+    SubmitButton = driver.find_element("id", "secure-login")
+    SubmitButton.click()
+    time.sleep(6)
+    elementclicker(driver, "//button", "GOT IT!", "innerHTML", 1, False)
+    site = int(input("at this time you need to manually log in because it is not accepting auto type in.  Press 1 when done: "))
+
+    elementclicker(driver, "//button", "ACTIVITY", "innerHTML", 1, False)
+    links = driver.find_elements("xpath", "//button")
+    for mylnk in links:
+          if "View All Activity" in mylnk.get_attribute("innerHTML"):
+            print("View all Activity button")
+            copynpaste(mylnk,'JCPenney')
+            break
+def StateFarmIRA(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(3)
+    print(webpage)
+    print(driver.title)
+    # get through login requirements
+    # Manually log in for now until I can get this fixed
+
+    elementclicker(driver,"//a","Log in","innerHTML",1,True)
+    LoginName = driver.find_element("name", "username")
+    # Need to use Javascript to write to these fields
+    driver.execute_script("arguments[0].value = 'cjoh723'",LoginName)
+    Passwrd = driver.find_element("name", "password")
+    driver.execute_script("arguments[0].value = 'NjCqhX2#aTm&sf'", Passwrd)
+    time.sleep(2)
+    #this time I need to find the third instance of this buttton
+    #elementclicker(driver, "//button", "Log in", "innerHTML", 3, True)
+    #elementclicker(driver, "//button", "submitButton", "id", 1, True)
+    site = input("Manually press login button then enter a number to continue")
+
+    print("Waiting at least 10 seconds for it to continue through login and verify identity")
+    #time.sleep(10)
+
+    # I had to manually do this one to find a link that I can issue the screen copy command against
+    links = driver.find_elements("xpath", "//a[@href]")
+    i = 1
+    for link in links:
+        if "Bills" in link.get_attribute("innerHTML"):
+            print("found link")
+            copynpaste(link, 'StateFarmIRA')
+            break
+def Principal(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(3)
+    elementclicker(driver, "//a[@href]", "Log in", "innerHTML", 1, False)
+    time.sleep(3)
+    print(webpage)
+    print(driver.title)
+    LoginName = driver.find_element("id", "input28")
+    LoginName.clear()
+    LoginName.send_keys("cdunlap10")
+    elementclicker(driver,"//input","button button-primary","class",1,True)
+    time.sleep(3)
+    Pword = driver.find_element("id", "input61")
+    Pword.clear()
+    Pword.send_keys("un1PgcqdRg")
+    elementclicker(driver,"//input","button button-primary","class",1,True)
+    time.sleep(2)
+    site = int(input("Press 1 after entering in the 2 factor code: "))
+    # I had to manually do this one to find a link that I can issue the screen copy command against
+    links = driver.find_elements("xpath", "//button")
+    for link in links:
+        if "Link a new account" in link.get_attribute("innerHTML"):
+            print("found link")
+            copynpaste(link, '401KCotina')
+            break
+    #Switch to Contibution History
+    driver.get("https://secure05.principal.com/RetirementServiceCenter/memberview?page_name=accounthistorysummary&contract_num=370154&id_num=uJ9EcXgqUTOxy4_7ZDqOjg==")
+    time.sleep(3)
+    link = driver.find_element("id", "navigate-linkText2-overview")
+    copynpaste(link, '401CoContrib')
+    elementclicker(driver, "//a[@href]", "Log out", "innerHTML", 1, True)
+def MESP(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(2)
+    print(webpage)
+    print(driver.title)
+    LoginName = driver.find_element("id", "form_username")
+    LoginName.clear()
+    LoginName.send_keys("adunlap")
+    elementclicker(driver,"//button","Continue","innerHTML",1,True)
+
+    Pword = driver.find_element("id", "form_password")
+    Pword.clear()
+    Pword.send_keys("xLa9GUEmYnYAWY")
+
+    elementclicker(driver,"//button","Log On","innerHTML",1,True)
+
+    elementclicker(driver,"//button","View Details","innerHTML",1,True)
+
+    src_elem = driver.find_element("id", "irrBtn")
+    copynpaste(src_elem,'MESPGavin')
+    # Go back to main page and get gabis stuff
+    driver.get("https://www.michigan-529.com/midtpl/al/list.cs")
+    # Need to get second iteration this time
+    elementclicker(driver,"//button","View Details","innerHTML",2,True)
+
+    src_elem = driver.find_element("id", "irrBtn")
+    copynpaste(src_elem,'MESPGabi')
+    # Go back to main page and get gabis stuff
+    driver.get("https://www.michigan-529.com/midtpl/al/list.cs")
+    links = driver.find_elements("xpath", "//button")
+def main():
+    # prior to this you need to implement the following pip installs
+    # pip install -U selenium
+    # pip install webdriver-manager
+    # pip install openpyxl
+    # pip install selenium-stealth
+    options = Options()
+    # show browser window
+    options.add_experimental_option("detach",True)
+
+    message = """
+    Choose which site to scrape:
+    1) Chase Bank
+    2) Bank of America
+    3) Health Savings Account
+    4) Fidelity - Brokerage, IRA, and 401K
+    5) Barclay Old Navy
+    6) Kohls
+    7) Target (Cannot log in automatically)
+    8) JCPenney Synchrony
+    9) State Farm IRA
+    10) Principal - Cotina 401K
+    11) MESP 529 Program
+    99) Run Chase and BOA
+    Anything else quits
+    
+    Selection?:  
+    """
+    site = int(input(message))
+    # maximize window
+    # driver.maximize_window()
+    # Choose which site to scrape
+    if site == 1:
+        # Retain cookies from session to session by using default user profile. This requires you to have Chrome first closed
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
+        # Create Webdriver
+        driver = webdriver.Chrome(options=options)
+        chase("https://cards.chase.com/cc/Account/Activity/464244836", driver)
+    elif site == 2:
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
+        # Create Webdriver
+        driver = webdriver.Chrome(options=options)
+        BOA("https://www.bankofamerica.com/", driver)
+    elif site == 3:
+        # Create Webdriver
+        driver = webdriver.Chrome(options=options)
+        HSA("https://myhealth.bankofamerica.com/Login.aspx?ReturnUrl=%2f", driver)
+    elif site == 4:
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
+        # Create Webdriver
+        driver = webdriver.Chrome(options=options)
+        Fidelity("https://login.fidelity.com/ftgw/Fas/Fidelity/RtlCust/Login/Init?AuthRedUrl=https://oltx.fidelity.com/ftgw/fbc/ofsummary/defaultPage", driver)
+    elif site == 5:
+        # Create Webdriver
+        driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+        Barclay("https://cards.barclaycardus.com/", driver)
+    elif site == 6:
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
+        # Create Webdriver
+        driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+        Kohls("https://credit.kohls.com/ecs/auth/?cid=AAAA4151001", driver)
+    elif site == 7:
+        # Create Webdriver
+        driver = engagestealth()
+        Target("https://rcam.target.com/#/", driver)
+    elif site == 8:
+        # Create Webdriver
+        driver = engagestealth()
+        JcPenney("https://jcpenney.syf.com/accounts/login/?token=eyJraWQiOiIyMTZiMTQzMC1mOTc2LTQ1NTktYjRhZi0yMzc3OWExODdjM2YiLCJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwMHNmbERkMGpZVWNFdVpOOUlydkNwNk1WQWF5QmlkbSIsImludGVyYWN0aW9uSWQiOiI0ODA3NTVjNi02ZTcxLTQyYTEtYWJkZi1iMTJlYjJhOWU4OGMiLCJyZXR1cm5UbyI6Imh0dHBzOlwvXC93d3cuc3luY2hyb255LmNvbVwvYWNjb3VudHNcLz9jbGllbnQ9amNwZW5uZXkiLCJpc3MiOiJhdXRoLnN5Zi5jb20iLCJleHAiOjE3MDQ0MTc5OTMsImlhdCI6MTcwNDQxNzk2MywianRpIjoiZWUyYWNlMzctMjYxZi00NzhmLTk1ZGQtYzQ3MjNlZWMwMDc0In0.Qro23fDAIetOtSmDRP4ceGDLoRLSI6fvEknQQ1XFO0DVo7nVMnatmdlxmgIpvLGI4UdloaPRd8dCmk7nGlnlxqJAgTWrQlYVL5IhjfCf7lmp6Q2xipZaEdzMnwWWe-0mceYnE8Eg8emELVZemsdGc5y3Mko5dG1W0zB6T3S3FV7wtfK2GoG1scKNa61Pe00GmDlqaVRYumwRbNklB5-CGmEGvx9u0ib_K9s9NG_EnWdVov9tgRz0ICTBNMIeDfEzwaBwLgCUwUaGMyft0ZqzwutXrh6HLNZkrM8ywKQzYRZhQo7GBrC7cT7IAqLhW8d38ut0iCQ0cdoVsikQM1ZKhA&ui_locales=en", driver)
+    elif site == 9:
+        # Create Webdriver
+        driver = webdriver.Chrome(options=options)
+        StateFarmIRA("https://www.statefarm.com/finances", driver)
+    elif site == 10:
+        # Create Webdriver
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
+        driver = webdriver.Chrome(options=options)
+        #driver = engagestealth()
+        Principal("https://www.principal.com/", driver)
+    elif site == 11:
+        # Create Webdriver
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
+        driver = webdriver.Chrome(options=options)
+        MESP("https://www.michigan-529.com/midtpl/auth/ll.cs", driver)
+    elif site == 99:
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
+        # Create Webdriver
+        driver = webdriver.Chrome(options=options)
+        BOA("https://www.bankofamerica.com/", driver)
+        driver.quit()
+        # Retain cookies from session to session by using default user profile. This requires you to have Chrome first closed
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
+        # Create Webdriver
+        driver = webdriver.Chrome(options=options)
+        chase("https://cards.chase.com/cc/Account/Activity/464244836", driver)
+    else:
+        quit()
+    # Close the driver window
+    driver.quit()
+
+main()
