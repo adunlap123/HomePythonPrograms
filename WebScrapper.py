@@ -3,6 +3,7 @@ import openpyxl as xl
 import os
 import win32com.client
 import customtkinter
+from openpyxl import load_workbook
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import Select
@@ -15,49 +16,45 @@ from datetime import datetime
 from selenium.webdriver.chrome.service import Service
 from selenium_stealth import stealth
 
-file = "Fidelity.xlsm"
+file = "Fidelity.xlsx"
 filelocation = "\\" + "\\" + "192.168.2.20" + "\\Documents\\"
-Homeenv = "C:\\Users\\akdsh\\"
 
-
-
-customtkinter.set_appearance_mode("dark")
-customtkinter.set_default_color_theme("dark-blue")
 root = customtkinter.CTk()
-root.geometry("600x350")
 
-def login():
-    print("Test")
+def clicksel():
     root.destroy()
 
-frame = customtkinter.CTkFrame(master=root)
-frame.pack(pady=20,padx=60, fill="both", expand=True)
+def GUIView():
+    customtkinter.set_appearance_mode("light")
+    customtkinter.set_default_color_theme("dark-blue")
+    root.geometry("600x350")
+    frame = customtkinter.CTkFrame(master=root)
+    frame.pack(pady=20,padx=60, fill="both", expand=True)
 
-label = customtkinter.CTkLabel(master = frame, text ="WebScrapper for Banking Information",font=("Roboto",24))
-label.pack(pady=12, padx=10)
+    label = customtkinter.CTkLabel(master = frame, text ="WebScrapper for Banking Information",font=("Roboto",24))
+    label.pack(pady=12, padx=10)
 
-#entry1 = customtkinter.CTkEntry(master=frame, placeholder_text="Username")
-#entry1.pack(pady=12, padx=10)
-#entry2 = customtkinter.CTkEntry(master=frame, placeholder_text="Password", show="*")
-#entry2.pack(pady=12, padx=10)
-#checkbox = customtkinter.CTkCheckBox(master = frame, text="Remember me")
-#checkbox.pack(pady=12, padx=10)
+    #entry1 = customtkinter.CTkEntry(master=frame, placeholder_text="Username")
+    #entry1.pack(pady=12, padx=10)
+    #entry2 = customtkinter.CTkEntry(master=frame, placeholder_text="Password", show="*")
+    #entry2.pack(pady=12, padx=10)
+    #checkbox = customtkinter.CTkCheckBox(master = frame, text="Remember me")
+    #checkbox.pack(pady=12, padx=10)
 
-Listing = ["Chase Bank", "BOA Cotina", "HSA BOA", "Fidelity","Barclay Old Navy","Kohls","Target","JCPenny","State Farm IRA","Principal","MESP 529","Chase and BoA"]
+    Listing = ["Chase and BoA","Chase Bank", "BOA Cotina", "HSA BOA", "Fidelity","Barclay Old Navy","Kohls","Target","JCPenny","State Farm IRA","Principal","MESP 529"]
 
-optionmenu_1 = customtkinter.CTkOptionMenu(master = frame, values=Listing, font=("Roboto",30))
-optionmenu_1.pack(pady=12, padx=10)
-optionmenu_1.set("Select Site to Scrape")
+    optionmenu_1 = customtkinter.CTkOptionMenu(master = frame, values=Listing, font=("Roboto",30))
+    optionmenu_1.pack(pady=12, padx=10)
+    optionmenu_1.set("Select Site to Scrape")
 
-button = customtkinter.CTkButton(master = frame, text ="Start Scraper", command = login)
-button.pack(pady=12, padx=10)
+    optionmenu_2 = customtkinter.CTkOptionMenu(master = frame, values=["Hp Laptop","Virtual"], font=("Roboto",20))
+    optionmenu_2.pack(pady=12, padx=10)
+    optionmenu_2.set("Select Computer you are using")
 
-
-root.mainloop()
-
-sitedes = optionmenu_1.get()
-
-
+    button = customtkinter.CTkButton(master = frame, text ="Start Scraper", command = clicksel)
+    button.pack(pady=12, padx=10)
+    root.mainloop()
+    return optionmenu_1.get(),optionmenu_2.get()
 def removefile(filename):
     # If file exists, delete it.
     if os.path.isfile(filename):
@@ -65,13 +62,11 @@ def removefile(filename):
     else:
         # If it fails, inform the user.
         print("Error: %s file not found" % filename)
-
 def copynpaste(linkselect, sheetname):
     time.sleep(4)
     linkselect.send_keys(Keys.CONTROL, 'a')  # select all the text
     linkselect.send_keys(Keys.CONTROL, 'c')  # copy it
     process_workbook(filelocation + file, sheetname)
-
 def worksheetcopyab(srcFile, toFile, srcwksht,towksht):
     # Open up both excel files in order to initiate a copy
     print("Copying data from "+ srcFile + " to " + toFile)
@@ -95,7 +90,6 @@ def worksheetcopyab(srcFile, toFile, srcwksht,towksht):
     time.sleep(5)
     # Delete the Barclay file that was created
     removefile(srcFile)
-
 def elementclicker(Webpage, XpathFilter,  SrchCriteria, SrchAttrib, Itercount, JavaClick):
     time.sleep(1)
     print("Initiating Element Clicker for Search Criteria: " + SrchCriteria)
@@ -115,26 +109,25 @@ def elementclicker(Webpage, XpathFilter,  SrchCriteria, SrchAttrib, Itercount, J
     #innerHTML will search for text on the actual webpage
     #class will search for a particular class name
     #Xpath can be //button, //* all elements, //a[@href] for all h references
-
+def deleteandrecreate(filename,sheetname):
+    wb=load_workbook(filename)
+    ws= wb[sheetname]
+    wb.remove(wb[sheetname])
+    wb.create_sheet(title=sheetname)
+    wb.save(filename)
 def process_workbook(filename, sheetname):
     # this requires pip install pywin32
     # open up excel to make it visible
+    deleteandrecreate(filename,sheetname)
     xl = win32com.client.Dispatch("Excel.Application")  # instantiate excel app
     xl.Visible = True
     wb = xl.Workbooks.Open(filename)
-    ws = wb.Worksheets(sheetname)
+    ws= wb.Worksheets(sheetname)
     ws.select
-    # this does not seem to be working
-    ws.Cells.Clear
-    ws.UsedRange.Delete
-    # will run macro instead
-    xl.Application.Run(file + '!' + 'Module1.'+ 'Clearsheet')
     ws.Range("A1").select
-
     ws.paste
     wb.save
     xl.Application.Quit()
-
 def engagestealth():
     options = Options()
     options.add_argument("start-maximized")
@@ -231,7 +224,6 @@ def chase(webpage,driver):
     select.click()
     mylnk = driver.find_element("id", "slideIn-accountSummaryAction-requestCardPayment")
     copynpaste(mylnk,'ChaseSapphire')
-
 def BOA(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -274,7 +266,6 @@ def BOA(webpage,driver):
     # We have to regain the element bucause the execute script makes the prior element stale
     src_elem = driver.find_element("name", "sort_by_date")
     copynpaste(src_elem,'BoA')
-
 def HSA(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -306,7 +297,6 @@ def HSA(webpage,driver):
     # justselect any button
     src_elem = driver.find_element("id", "ctl00_ctl00_ctl00_ctl00_ctl00_PageContent_Body_Body_Body_RightPanel_btnExport_panel")
     copynpaste(src_elem, 'HSA')
-
 def Barclay(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -370,7 +360,6 @@ def Barclay(webpage,driver):
     SubmitButton.click()
     time.sleep(6)
     worksheetcopyab(filename,filelocation + file, "CreditCard_20"+FYr+FMth+FDte+"_20"+TYr+TMth+TDte,'Barclay' )
-
 def Fidelity(webpage,driver):
 
     # Open chosen webpage
@@ -624,6 +613,7 @@ def MESP(webpage,driver):
     # Go back to main page and get gabis stuff
     driver.get("https://www.michigan-529.com/midtpl/al/list.cs")
     links = driver.find_elements("xpath", "//button")
+
 def main(s):
     [print(s)]
     # prior to this you need to implement the following pip installs
@@ -636,27 +626,6 @@ def main(s):
     # show browser window
     options.add_experimental_option("detach",True)
 
-    message = """
-    Choose which site to scrape:
-    1) Chase Bank
-    2) Bank of America
-    3) Health Savings Account
-    4) Fidelity - Brokerage, IRA, and 401K
-    5) Barclay Old Navy
-    6) Kohls
-    7) Target (Cannot log in automatically)
-    8) JCPenney Synchrony
-    9) State Farm IRA
-    10) Principal - Cotina 401K
-    11) MESP 529 Program
-    99) Run Chase and BOA
-    Anything else quits
-    
-    Selection?:  
-    """
-
-
-    # site = int(input(message))
     # maximize window
     # driver.maximize_window()
     # Choose which site to scrape
@@ -736,4 +705,9 @@ def main(s):
     # Close the driver window
     driver.quit()
 
-main(sitedes)
+sitedes = GUIView()
+if sitedes[1] == "Virtual":
+    Homeenv = "C:\\Users\\Aaron\\"
+else:
+    Homeenv = "C:\\Users\\akdsh\\"
+main(sitedes[0])
