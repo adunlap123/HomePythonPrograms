@@ -2,6 +2,7 @@ import time
 import openpyxl as xl
 import os
 import win32com.client
+import customtkinter
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import Select
@@ -17,6 +18,45 @@ from selenium_stealth import stealth
 file = "Fidelity.xlsm"
 filelocation = "\\" + "\\" + "192.168.2.20" + "\\Documents\\"
 Homeenv = "C:\\Users\\akdsh\\"
+
+
+
+customtkinter.set_appearance_mode("dark")
+customtkinter.set_default_color_theme("dark-blue")
+root = customtkinter.CTk()
+root.geometry("600x350")
+
+def login():
+    print("Test")
+    root.destroy()
+
+frame = customtkinter.CTkFrame(master=root)
+frame.pack(pady=20,padx=60, fill="both", expand=True)
+
+label = customtkinter.CTkLabel(master = frame, text ="WebScrapper for Banking Information",font=("Roboto",24))
+label.pack(pady=12, padx=10)
+
+#entry1 = customtkinter.CTkEntry(master=frame, placeholder_text="Username")
+#entry1.pack(pady=12, padx=10)
+#entry2 = customtkinter.CTkEntry(master=frame, placeholder_text="Password", show="*")
+#entry2.pack(pady=12, padx=10)
+#checkbox = customtkinter.CTkCheckBox(master = frame, text="Remember me")
+#checkbox.pack(pady=12, padx=10)
+
+Listing = ["Chase Bank", "BOA Cotina", "HSA BOA", "Fidelity","Barclay Old Navy","Kohls","Target","JCPenny","State Farm IRA","Principal","MESP 529","Chase and BoA"]
+
+optionmenu_1 = customtkinter.CTkOptionMenu(master = frame, values=Listing, font=("Roboto",30))
+optionmenu_1.pack(pady=12, padx=10)
+optionmenu_1.set("Select Site to Scrape")
+
+button = customtkinter.CTkButton(master = frame, text ="Start Scraper", command = login)
+button.pack(pady=12, padx=10)
+
+
+root.mainloop()
+
+sitedes = optionmenu_1.get()
+
 
 def removefile(filename):
     # If file exists, delete it.
@@ -584,12 +624,14 @@ def MESP(webpage,driver):
     # Go back to main page and get gabis stuff
     driver.get("https://www.michigan-529.com/midtpl/al/list.cs")
     links = driver.find_elements("xpath", "//button")
-def main():
+def main(s):
+    [print(s)]
     # prior to this you need to implement the following pip installs
     # pip install -U selenium
     # pip install webdriver-manager
     # pip install openpyxl
     # pip install selenium-stealth
+    # pip install customtkinter
     options = Options()
     # show browser window
     options.add_experimental_option("detach",True)
@@ -612,69 +654,71 @@ def main():
     
     Selection?:  
     """
-    site = int(input(message))
+
+
+    # site = int(input(message))
     # maximize window
     # driver.maximize_window()
     # Choose which site to scrape
-    if site == 1:
+    if s == "Chase Bank":
         # Retain cookies from session to session by using default user profile. This requires you to have Chrome first closed
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
         options.add_argument("--profile-directory=Default")
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
         chase("https://cards.chase.com/cc/Account/Activity/464244836", driver)
-    elif site == 2:
+    elif s == "BOA Cotina":
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
         options.add_argument("--profile-directory=Default")
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
         BOA("https://www.bankofamerica.com/", driver)
-    elif site == 3:
+    elif s == "HSA BOA":
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
         HSA("https://myhealth.bankofamerica.com/Login.aspx?ReturnUrl=%2f", driver)
-    elif site == 4:
+    elif s == "Fidelity":
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
         options.add_argument("--profile-directory=Default")
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
         Fidelity("https://login.fidelity.com/ftgw/Fas/Fidelity/RtlCust/Login/Init?AuthRedUrl=https://oltx.fidelity.com/ftgw/fbc/ofsummary/defaultPage", driver)
-    elif site == 5:
+    elif s == "Barclay Old Navy":
         # Create Webdriver
         driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
         Barclay("https://cards.barclaycardus.com/", driver)
-    elif site == 6:
+    elif s ==  "Kohls":
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
         options.add_argument("--profile-directory=Default")
         # Create Webdriver
         driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
         Kohls("https://credit.kohls.com/ecs/auth/?cid=AAAA4151001", driver)
-    elif site == 7:
+    elif s == "Target":
         # Create Webdriver
         driver = engagestealth()
         Target("https://rcam.target.com/#/", driver)
-    elif site == 8:
+    elif s == "JCPenny":
         # Create Webdriver
         driver = engagestealth()
         JcPenney("https://jcpenney.syf.com/accounts/login/?token=eyJraWQiOiIyMTZiMTQzMC1mOTc2LTQ1NTktYjRhZi0yMzc3OWExODdjM2YiLCJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwMHNmbERkMGpZVWNFdVpOOUlydkNwNk1WQWF5QmlkbSIsImludGVyYWN0aW9uSWQiOiI0ODA3NTVjNi02ZTcxLTQyYTEtYWJkZi1iMTJlYjJhOWU4OGMiLCJyZXR1cm5UbyI6Imh0dHBzOlwvXC93d3cuc3luY2hyb255LmNvbVwvYWNjb3VudHNcLz9jbGllbnQ9amNwZW5uZXkiLCJpc3MiOiJhdXRoLnN5Zi5jb20iLCJleHAiOjE3MDQ0MTc5OTMsImlhdCI6MTcwNDQxNzk2MywianRpIjoiZWUyYWNlMzctMjYxZi00NzhmLTk1ZGQtYzQ3MjNlZWMwMDc0In0.Qro23fDAIetOtSmDRP4ceGDLoRLSI6fvEknQQ1XFO0DVo7nVMnatmdlxmgIpvLGI4UdloaPRd8dCmk7nGlnlxqJAgTWrQlYVL5IhjfCf7lmp6Q2xipZaEdzMnwWWe-0mceYnE8Eg8emELVZemsdGc5y3Mko5dG1W0zB6T3S3FV7wtfK2GoG1scKNa61Pe00GmDlqaVRYumwRbNklB5-CGmEGvx9u0ib_K9s9NG_EnWdVov9tgRz0ICTBNMIeDfEzwaBwLgCUwUaGMyft0ZqzwutXrh6HLNZkrM8ywKQzYRZhQo7GBrC7cT7IAqLhW8d38ut0iCQ0cdoVsikQM1ZKhA&ui_locales=en", driver)
-    elif site == 9:
+    elif s == "State Farm IRA":
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
         StateFarmIRA("https://www.statefarm.com/finances", driver)
-    elif site == 10:
+    elif s == "Principal":
         # Create Webdriver
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
         options.add_argument("--profile-directory=Default")
         driver = webdriver.Chrome(options=options)
         #driver = engagestealth()
         Principal("https://www.principal.com/", driver)
-    elif site == 11:
+    elif s == "MESP 529":
         # Create Webdriver
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
         options.add_argument("--profile-directory=Default")
         driver = webdriver.Chrome(options=options)
         MESP("https://www.michigan-529.com/midtpl/auth/ll.cs", driver)
-    elif site == 99:
+    elif s == "Chase and BoA":
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
         options.add_argument("--profile-directory=Default")
         # Create Webdriver
@@ -692,4 +736,4 @@ def main():
     # Close the driver window
     driver.quit()
 
-main()
+main(sitedes)
