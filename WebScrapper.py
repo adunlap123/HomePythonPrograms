@@ -1,8 +1,11 @@
 import time
+from urllib.parse import uses_relative
+
 import openpyxl as xl
 import os
 import win32com.client
 import customtkinter
+from adodbapi.apibase import cvtString
 from openpyxl import load_workbook
 from selenium import webdriver
 from selenium.webdriver.common.by import By
@@ -115,6 +118,21 @@ def deleteandrecreate(filename,sheetname):
     wb.remove(wb[sheetname])
     wb.create_sheet(title=sheetname)
     wb.save(filename)
+def credretrieve(cred,filename):
+    wb=load_workbook(filename)
+    ws= wb["PW"]
+    i = 1
+    while i < 30:
+        excelCell = ws.cell(i,1).value
+        print(excelCell)
+        if excelCell == cred:
+            break
+        i+=1
+    exceluser = ws.cell(i,2).value
+    excelpass = ws.cell(i,3).value
+    wb.close()
+
+    return exceluser, excelpass
 def process_workbook(filename, sheetname):
     # this requires pip install pywin32
     # open up excel to make it visible
@@ -158,10 +176,11 @@ def chase(webpage,driver):
     print(driver.title)
     LoginName = driver.find_element("id","userId")
     #LoginName.clear()
-    LoginName.send_keys("dunlap75")
+    cred = credretrieve("Chase Aaron", filelocation + file)
+    LoginName.send_keys(cred[0])
     Pword = driver.find_element("id","password")
     #Pword.clear()
-    Pword.send_keys("AdK#rNoJ7Z4@tT")
+    Pword.send_keys(cred[1])
     time.sleep(2)
     #site = int(input("Manually sign in and enter a number to continue: "))
     SubmitButton = driver.find_element("id", "signin-button")
@@ -235,10 +254,11 @@ def chaseCotina(webpage,driver):
     print(driver.title)
     LoginName = driver.find_element("id","userId")
     #LoginName.clear()
-    LoginName.send_keys("cdunlap1032")
+    cred = credretrieve("Chase Cotina", filelocation + file)
+    LoginName.send_keys(cred[0])
     Pword = driver.find_element("id","password")
     #Pword.clear()
-    Pword.send_keys("7lyB7%6ixH3m")
+    Pword.send_keys(cred[1])
     time.sleep(2)
     #site = int(input("Manually sign in and enter a number to continue: "))
     SubmitButton = driver.find_element("id", "signin-button")
@@ -264,8 +284,6 @@ def chaseCotina(webpage,driver):
     select.click()
     mylnk = driver.find_element("id", "slideIn-accountSummaryAction-requestCardPayment")
     copynpaste(mylnk,'ChaseCot')
-
-
 def BOA(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -275,10 +293,11 @@ def BOA(webpage,driver):
     # get through login requirements
     LoginName = driver.find_element("name", "onlineId1")
     #LoginName.clear()
-    LoginName.send_keys("crdunlap07")
+    cred = credretrieve("BOA Cotina", filelocation + file)
+    LoginName.send_keys(cred[0])
     Pword = driver.find_element("name", "passcode1")
     #Pword.clear()
-    Pword.send_keys("@Ba19Dun@")
+    Pword.send_keys(cred[1])
     time.sleep(2)
 
     elementclicker(driver, "//button", "Log In", "innerHTML", 1, True)
@@ -317,12 +336,13 @@ def HSA(webpage,driver):
     # get through login requirements
     LoginName = driver.find_element("name", "ctl00$ctl00$PageContent$Body$LoginPageCustomContent$ctl01$txtUsername$ctl01")
     LoginName.clear()
-    LoginName.send_keys("adunlap")
+    cred = credretrieve("HSA BOA", filelocation + file)
+    LoginName.send_keys(cred[0])
     SubmitButton = driver.find_element("id", "ctl00_ctl00_PageContent_Body_LoginPageCustomContent_ctl01_btnNext_panel")
     SubmitButton.click()
     Pword = driver.find_element("id", "ctl00_ctl00_PageContent_Body_LoginPageCustomContent_ctl01_txtPassword_ctl02")
     Pword.clear()
-    Pword.send_keys("nJP&o8gA$j")
+    Pword.send_keys(cred[1])
     SubmitButton = driver.find_element("id", "ctl00_ctl00_PageContent_Body_LoginPageCustomContent_ctl01_btnLogin_panel")
     SubmitButton.click()
     print(driver.title)
@@ -352,10 +372,11 @@ def Barclay(webpage,driver):
     print(driver.title)
     LoginName = driver.find_element("name","uxLoginForm.username")
     LoginName.clear()
-    LoginName.send_keys("cotina10")
+    cred = credretrieve("Barclay Old Navy", filelocation + file)
+    LoginName.send_keys(cred[0])
     Pword = driver.find_element("id","password")
     Pword.clear()
-    Pword.send_keys("H3lp!*Now")
+    Pword.send_keys(cred[1])
 
     time.sleep(2)
     SubmitButton = driver.find_element("id", "loginButton")
@@ -365,10 +386,10 @@ def Barclay(webpage,driver):
     driver.switch_to.window(driver.window_handles[0])
     LoginName = driver.find_element("name","uxLoginForm.username")
     LoginName.clear()
-    LoginName.send_keys("cotina10")
+    LoginName.send_keys(cred[0])
     Pword = driver.find_element("id","password")
     Pword.clear()
-    Pword.send_keys("H3lp!*Now")
+    Pword.send_keys(cred[1])
     time.sleep(2)
     SubmitButton = driver.find_element("id", "loginButton")
     SubmitButton.click()
@@ -409,10 +430,11 @@ def Fidelity(webpage,driver):
     # get through login requirements
     LoginName = driver.find_element("id", "dom-username-input")
     LoginName.clear()
-    LoginName.send_keys("dunlapa75")
+    cred = credretrieve("Fidelity", filelocation + file)
+    LoginName.send_keys(cred[0])
     Pword = driver.find_element("id", "dom-pswd-input")
     Pword.clear()
-    Pword.send_keys("ZmbQAMbFk3nuKL")
+    Pword.send_keys(cred[1])
     elementclicker(driver, "//button", "Log in", "innerHTML", 1, False)
 
 
@@ -465,7 +487,8 @@ def Kohls(webpage,driver):
     # get through login requirements
     LoginName = driver.find_element("id", "input-panel1011")
     LoginName.clear()
-    LoginName.send_keys("cdunlap1032@gmail.com")
+    cred = credretrieve("Kohls", filelocation + file)
+    LoginName.send_keys(cred[0])
     time.sleep(2)
     SubmitButton = driver.find_element("id", "button-panel1013")
     SubmitButton.click()
@@ -478,7 +501,7 @@ def Kohls(webpage,driver):
     # time.sleep(2)
     Pword = driver.find_element("id", "input-panel1015")
     Pword.clear()
-    Pword.send_keys("Willow01!")
+    Pword.send_keys(cred[1])
     SubmitButton = driver.find_element("id", "button-panel1017")
     SubmitButton.click()
 
@@ -513,11 +536,12 @@ def Target(webpage,driver):
     time.sleep(4)
     LoginName = driver.find_element("id", "username")
     LoginName.clear()
-    LoginName.send_keys("cotina10")
+    cred = credretrieve("Target", filelocation + file)
+    LoginName.send_keys(cred[0])
     time.sleep(4)
     Pword = driver.find_element("id", "password")
     Pword.clear()
-    Pword.send_keys("!Sc00by!")
+    Pword.send_keys(cred[1])
     # Second sign in
     time.sleep(4)
     SubmitButton = driver.find_element("id", "btnLogin")
@@ -540,11 +564,12 @@ def JcPenney(webpage,driver):
     time.sleep(2)
     LoginName = driver.find_element("id", "userId")
     LoginName.clear()
-    LoginName.send_keys("cdunlap10")
+    cred = credretrieve("JCPenny", filelocation + file)
+    LoginName.send_keys(cred[0])
     time.sleep(4)
     Pword = driver.find_element("id", "password")
     Pword.clear()
-    Pword.send_keys("!Sc00by!")
+    Pword.send_keys(cred[1])
     time.sleep(2)
 
     SubmitButton = driver.find_element("id", "secure-login")
@@ -572,9 +597,10 @@ def StateFarmIRA(webpage,driver):
     elementclicker(driver,"//a","Log in","innerHTML",1,True)
     LoginName = driver.find_element("name", "username")
     # Need to use Javascript to write to these fields
-    driver.execute_script("arguments[0].value = 'cjoh723'",LoginName)
+    cred = credretrieve("State Farm IRA", filelocation + file)
+    driver.execute_script("arguments[0].value = " + cred[0],LoginName)
     Passwrd = driver.find_element("name", "password")
-    driver.execute_script("arguments[0].value = 'NjCqhX2#aTm&sf'", Passwrd)
+    driver.execute_script("arguments[0].value = "+ cred[1], Passwrd)
     time.sleep(2)
     #this time I need to find the third instance of this buttton
     #elementclicker(driver, "//button", "Log in", "innerHTML", 3, True)
@@ -602,12 +628,13 @@ def Principal(webpage,driver):
     print(driver.title)
     LoginName = driver.find_element("id", "input28")
     LoginName.clear()
-    LoginName.send_keys("cdunlap10")
+    cred = credretrieve("Principal", filelocation + file)
+    LoginName.send_keys(cred[0])
     elementclicker(driver,"//input","button button-primary","class",1,True)
     time.sleep(3)
     Pword = driver.find_element("id", "input61")
     Pword.clear()
-    Pword.send_keys("un1PgcqdRg")
+    Pword.send_keys(cred[1])
     elementclicker(driver,"//input","button button-primary","class",1,True)
     time.sleep(2)
     site = int(input("Press 1 after entering in the 2 factor code: "))
@@ -632,12 +659,13 @@ def MESP(webpage,driver):
     print(driver.title)
     LoginName = driver.find_element("id", "form_username")
     LoginName.clear()
-    LoginName.send_keys("adunlap")
+    cred = credretrieve("MESP 529", filelocation + file)
+    LoginName.send_keys(cred[0])
     elementclicker(driver,"//button","Continue","innerHTML",1,True)
 
     Pword = driver.find_element("id", "form_password")
     Pword.clear()
-    Pword.send_keys("xLa9GUEmYnYAWY")
+    Pword.send_keys(cred[1])
 
     elementclicker(driver,"//button","Log On","innerHTML",1,True)
 
@@ -754,6 +782,11 @@ def main(s):
         quit()
     # Close the driver window
     driver.quit()
+
+
+#cred = credretrieve("BOA Cotina",filelocation + file)
+
+
 
 sitedes = GUIView()
 if sitedes[1] == "Virtual":
