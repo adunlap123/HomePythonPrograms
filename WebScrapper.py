@@ -636,7 +636,7 @@ def main(s):
         options.add_argument("--profile-directory=Default")
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
-        chase("https://cards.chase.com/cc/Account/Activity/464244836", driver)
+        chase("https://secure.chase.com/web/auth/dashboard#/dashboard/index/index", driver)
     elif s == "BOA Cotina":
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
         options.add_argument("--profile-directory=Default")
@@ -700,7 +700,7 @@ def main(s):
         options.add_argument("--profile-directory=Default")
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
-        chase("https://cards.chase.com/cc/Account/Activity/464244836", driver)
+        chase("https://secure.chase.com/web/auth/dashboard#/dashboard/index/index", driver)
     else:
         quit()
     # Close the driver window
