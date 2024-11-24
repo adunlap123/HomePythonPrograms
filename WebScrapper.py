@@ -41,7 +41,7 @@ def GUIView():
     #checkbox = customtkinter.CTkCheckBox(master = frame, text="Remember me")
     #checkbox.pack(pady=12, padx=10)
 
-    Listing = ["Chase and BoA","Chase Bank", "BOA Cotina", "HSA BOA", "Fidelity","Barclay Old Navy","Kohls","Target","JCPenny","State Farm IRA","Principal","MESP 529"]
+    Listing = ["Chase and BoA","Chase Bank", "BOA Cotina", "HSA BOA", "Chase Cotina", "Fidelity","Barclay Old Navy","Kohls","Target","JCPenny","State Farm IRA","Principal","MESP 529"]
 
     optionmenu_1 = customtkinter.CTkOptionMenu(master = frame, values=Listing, font=("Roboto",30))
     optionmenu_1.pack(pady=12, padx=10)
@@ -224,6 +224,48 @@ def chase(webpage,driver):
     select.click()
     mylnk = driver.find_element("id", "slideIn-accountSummaryAction-requestCardPayment")
     copynpaste(mylnk,'ChaseSapphire')
+def chaseCotina(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(4)
+    # get through login requirements
+    'Switch over to login frame'
+    driver.switch_to.frame("logonbox")
+    print(webpage)
+    print(driver.title)
+    LoginName = driver.find_element("id","userId")
+    #LoginName.clear()
+    LoginName.send_keys("cdunlap1032")
+    Pword = driver.find_element("id","password")
+    #Pword.clear()
+    Pword.send_keys("7lyB7%6ixH3m")
+    time.sleep(2)
+    #site = int(input("Manually sign in and enter a number to continue: "))
+    SubmitButton = driver.find_element("id", "signin-button")
+    SubmitButton.click()
+    # driver.switch_to.defaultContent()
+    # Switch selenium to new page 0 is the 1st tab 1 = second tab
+    time.sleep(5)
+    driver.switch_to.window(driver.window_handles[0])
+    print(driver.title)
+
+    # get Credit Card Data
+    #driver.get("https://secure.chase.com/web/auth/dashboard#/dashboard/summary/1101461894/CARD/BAC")
+    driver.get("https://secure.chase.com/web/auth/dashboard#/dashboard/overview/index;flyout=accountSummary,1101461894,CARD,BAC,microApp")
+    time.sleep(4)
+    # Change Dropdown Selection
+    driver.switch_to.window(driver.window_handles[0])
+    time.sleep(6)
+    # Trigger dropdown bar and the click on selection
+    select = driver.find_element("id", "transactionTypeOptions")
+    select.click()
+    time.sleep(2)
+    select = driver.find_element("id", "item-0-YEAR_TO_DATE")
+    select.click()
+    mylnk = driver.find_element("id", "slideIn-accountSummaryAction-requestCardPayment")
+    copynpaste(mylnk,'ChaseCot')
+
+
 def BOA(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -643,6 +685,13 @@ def main(s):
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
         BOA("https://www.bankofamerica.com/", driver)
+    elif s == "Chase Cotina":
+        # Retain cookies from session to session by using default user profile. This requires you to have Chrome first closed
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
+        # Create Webdriver
+        driver = webdriver.Chrome(options=options)
+        chaseCotina("https://secure.chase.com/web/auth/dashboard#/dashboard/index/index", driver)
     elif s == "HSA BOA":
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
