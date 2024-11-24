@@ -37,13 +37,6 @@ def GUIView():
     label = customtkinter.CTkLabel(master = frame, text ="WebScrapper for Banking Information",font=("Roboto",24))
     label.pack(pady=12, padx=10)
 
-    #entry1 = customtkinter.CTkEntry(master=frame, placeholder_text="Username")
-    #entry1.pack(pady=12, padx=10)
-    #entry2 = customtkinter.CTkEntry(master=frame, placeholder_text="Password", show="*")
-    #entry2.pack(pady=12, padx=10)
-    #checkbox = customtkinter.CTkCheckBox(master = frame, text="Remember me")
-    #checkbox.pack(pady=12, padx=10)
-
     Listing = ["Chase and BoA","Chase Bank", "BOA Cotina", "HSA BOA", "Chase Cotina", "Fidelity","Barclay Old Navy","Kohls","Target","JCPenny","State Farm IRA","Principal","MESP 529"]
 
     optionmenu_1 = customtkinter.CTkOptionMenu(master = frame, values=Listing, font=("Roboto",30))
@@ -54,10 +47,16 @@ def GUIView():
     optionmenu_2.pack(pady=12, padx=10)
     optionmenu_2.set("Select Computer you are using")
 
+    radiobutton_var = customtkinter.IntVar(value=1)
+    radiobutton_1 = customtkinter.CTkRadioButton(master=frame, variable=radiobutton_var, value=1, text="Hp Laptop")
+    radiobutton_1.pack(pady=10, padx=10)
+    radiobutton_2 = customtkinter.CTkRadioButton(master=frame, variable=radiobutton_var, value=2, text="Virtual")
+    radiobutton_2.pack(pady=10, padx=10)
+
     button = customtkinter.CTkButton(master = frame, text ="Start Scraper", command = clicksel)
     button.pack(pady=12, padx=10)
     root.mainloop()
-    return optionmenu_1.get(),optionmenu_2.get()
+    return optionmenu_1.get(),radiobutton_var.get()
 def removefile(filename):
     # If file exists, delete it.
     if os.path.isfile(filename):
@@ -784,13 +783,15 @@ def main(s):
     driver.quit()
 
 
-#cred = credretrieve("BOA Cotina",filelocation + file)
+
 
 
 
 sitedes = GUIView()
-if sitedes[1] == "Virtual":
+print(sitedes[1])
+if sitedes[1] == 2:
     Homeenv = "C:\\Users\\Aaron\\"
 else:
     Homeenv = "C:\\Users\\akdsh\\"
+
 main(sitedes[0])
