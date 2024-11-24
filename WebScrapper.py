@@ -619,6 +619,7 @@ def main(s):
     # prior to this you need to implement the following pip installs
     # pip install -U selenium
     # pip install webdriver-manager
+    # python -m pip install pywin32
     # pip install openpyxl
     # pip install selenium-stealth
     # pip install customtkinter
