@@ -477,36 +477,25 @@ def Target(webpage,driver):
     cred = credretrieve("Target", filelocation + file)
     #dol = int(input("manually enter cred and then enter number to cont: "))
     LoginName = driver.find_element("id", "username")
-    #LoginName.clear()
-    LoginName.send_keys(cred[0])
+    #Enter in username one letter at a time so they wont think this is a bot
+    for i in cred[0]:
+        LoginName.send_keys(i)
+        time.sleep(1)
     time.sleep(4)
     Pword = driver.find_element("id", "password")
-    #Pword.clear()
-    Pword.send_keys(cred[1])
+    #Enter in username one letter at a time so they wont think this is a bot
+    for i in cred[1]:
+        Pword.send_keys(i)
+        time.sleep(1)
     time.sleep(2)
     SubmitButton = driver.find_element("id", "btnLogin")
     SubmitButton.click()
-    time.sleep(2)
-    #Try Logging in a second time
-    LoginName = driver.find_element("id", "username")
-    #LoginName.clear()
-    LoginName.send_keys(cred[0])
-    time.sleep(4)
-    Pword = driver.find_element("id", "password")
-    #Pword.clear()
-    Pword.send_keys(cred[1])
-    time.sleep(2)
-    SubmitButton = driver.find_element("id", "btnLogin")
-    SubmitButton.click()
-    time.sleep(2)
-
-
-
-
+    #time.sleep(2)
+    dol = int(input("manually submit and then enter a number: "))
     # Go to the statements page so you can select a range to download to a spreadsheet
     driver.get("https://rcam.target.com/Secure#/Transaction")
     time.sleep(4)
-    mylnk = driver.find_element("id", "main")
+    mylnk = driver.find_element("id", "exportResults")
     copynpaste(mylnk,'Target')
 def Kohls(webpage,driver):
     # Open chosen webpage
@@ -516,13 +505,18 @@ def Kohls(webpage,driver):
     print(driver.title)
     # get through login requirements
     LoginName = driver.find_element("id", "username")
-    LoginName.clear()
     cred = credretrieve("Kohls", filelocation + file)
-    LoginName.send_keys(cred[0])
+    #LoginName.send_keys(cred[0])
+    # Enter in username one letter at a time so they wont think this is a bot
+    for i in cred[0]:
+        LoginName.send_keys(i)
+        time.sleep(1)
+    time.sleep(4)
     Pword = driver.find_element("id", "password")
-    Pword.clear()
-    Pword.send_keys(cred[1])
-
+    #Pword.send_keys(cred[1])
+    for i in cred[1]:
+        Pword.send_keys(i)
+        time.sleep(1)
     time.sleep(2)
     SubmitButton = driver.find_element("id", "login")
     SubmitButton.click()
@@ -737,9 +731,10 @@ def main(s):
         PyStealth.setup_selenium(driver)
         Kohls("https://credit.kohls.com/ecs/auth/?cid=AAAA4151001", driver)
     elif s == "Target":
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
         # Create Webdriver
-        driver = webdriver.Chrome()
-        PyStealth.setup_selenium(driver)
+        driver = webdriver.Chrome(options=options)
         Target("https://rcam.target.com/#/", driver)
     elif s == "JCPenny":
         driver = webdriver.Chrome(options=options)
