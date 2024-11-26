@@ -8,6 +8,7 @@ import customtkinter
 from adodbapi.apibase import cvtString
 from openpyxl import load_workbook
 from selenium import webdriver
+from pystealth import PyStealth
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import Select
 from selenium.webdriver.chrome.service import Service
@@ -28,7 +29,8 @@ def clicksel():
     root.destroy()
 
 def GUIView():
-    customtkinter.set_appearance_mode("light")
+    #customtkinter.set_appearance_mode("light")
+    customtkinter.set_appearance_mode("dark")
     customtkinter.set_default_color_theme("dark-blue")
     root.geometry("600x350")
     frame = customtkinter.CTkFrame(master=root)
@@ -37,7 +39,7 @@ def GUIView():
     label = customtkinter.CTkLabel(master = frame, text ="WebScrapper for Banking Information",font=("Roboto",24))
     label.pack(pady=12, padx=10)
 
-    Listing = ["Chase and BoA","Chase Bank", "BOA Cotina", "HSA BOA", "Chase Cotina", "Fidelity","Barclay Old Navy","Kohls","Target","JCPenny","State Farm IRA","Principal","MESP 529"]
+    Listing = ["Chase and BoA","Chase Bank", "BOA Cotina", "HSA BOA", "Chase Cotina", "Fidelity", "End of Month Pull", "Barclay Old Navy","Target","Kohls","JCPenny","State Farm IRA","Principal","MESP 529"]
 
     optionmenu_1 = customtkinter.CTkOptionMenu(master = frame, values=Listing, font=("Roboto",30))
     optionmenu_1.pack(pady=12, padx=10)
@@ -123,14 +125,14 @@ def credretrieve(cred,filename):
     i = 1
     while i < 30:
         excelCell = ws.cell(i,1).value
-        print(excelCell)
         if excelCell == cred:
             break
         i+=1
     exceluser = ws.cell(i,2).value
     excelpass = ws.cell(i,3).value
     wb.close()
-
+    print(exceluser)
+    print(excelpass)
     return exceluser, excelpass
 def process_workbook(filename, sheetname):
     # this requires pip install pywin32
@@ -151,7 +153,8 @@ def engagestealth():
     options.add_experimental_option("excludeSwitches", ["enable-automation"])
     options.add_experimental_option('useAutomationExtension', False)
     s = Service(
-        Homeenv + '.wdm\\drivers\\chromedriver\\win64\\120.0.6099.109\\chromedriver-win32\\chromedriver.exe')
+        #Homeenv + '.wdm\\drivers\\chromedriver\\win64\\120.0.6099.109\\chromedriver-win32\\chromedriver.exe')
+        Homeenv + '.wdm\\drivers\\chromedriver\\win64\\131.0.6778.85\\chromedriver-win32\\chromedriver.exe')
     driver = webdriver.Chrome(service=s, options=options)
     # Selenium Stealth settings
     stealth(driver,
@@ -163,7 +166,6 @@ def engagestealth():
             fix_hairline=True,
             )
     return driver
-
 def chase(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -358,70 +360,6 @@ def HSA(webpage,driver):
     # justselect any button
     src_elem = driver.find_element("id", "ctl00_ctl00_ctl00_ctl00_ctl00_PageContent_Body_Body_Body_RightPanel_btnExport_panel")
     copynpaste(src_elem, 'HSA')
-def Barclay(webpage,driver):
-    # Open chosen webpage
-    driver.get(webpage)
-    time.sleep(4)
-    print(webpage)
-    print(driver.title)
-    # get through login requirements
-    'Switch over to login frame'
-    driver.switch_to.frame("login-iframe")
-    print(webpage)
-    print(driver.title)
-    LoginName = driver.find_element("name","uxLoginForm.username")
-    LoginName.clear()
-    cred = credretrieve("Barclay Old Navy", filelocation + file)
-    LoginName.send_keys(cred[0])
-    Pword = driver.find_element("id","password")
-    Pword.clear()
-    Pword.send_keys(cred[1])
-
-    time.sleep(2)
-    SubmitButton = driver.find_element("id", "loginButton")
-    SubmitButton.click()
-    time.sleep(5)
-    # for some reason it does not accept the login for the 1st time so we need to try to login in agin in a different window
-    driver.switch_to.window(driver.window_handles[0])
-    LoginName = driver.find_element("name","uxLoginForm.username")
-    LoginName.clear()
-    LoginName.send_keys(cred[0])
-    Pword = driver.find_element("id","password")
-    Pword.clear()
-    Pword.send_keys(cred[1])
-    time.sleep(2)
-    SubmitButton = driver.find_element("id", "loginButton")
-    SubmitButton.click()
-    time.sleep(15)
-    # Go to the activity page so you can select a range to download to a spreadsheet
-    driver.get("https://www.barclaycardus.com/servicing/activity")
-    SubmitButton = driver.find_element("id", "download")
-    SubmitButton.click()
-    FrmDate = driver.find_element("id","downloadFromDate_input")
-    FrmDate.clear()
-    # Create date ranges based on current date and calculations
-    if str(date.today().month) != 1:
-        FMth = "01"
-    else:
-        FMth = str(date.today().month-1)
-    FDte= "01"
-    FYr= str(date.today().year)[-2:]
-    TMth= str(date.today().month)
-    TDte= str(date.today().day)
-    TYr= str(date.today().year)[-2:]
-
-    FromD = FMth + "/" + FDte + "/" + FYr
-    ToD = TMth + "/" + TDte + "/" + TYr
-    # This is the name of the file that is downloaded from the site
-    filename = Homeenv + "Downloads" + "\\" + "CreditCard_20"+FYr+FMth+FDte+"_20"+TYr+TMth+TDte+".csv"
-    FrmDate.send_keys(FromD)
-    ToDate = driver.find_element("id","downloadToDate_input")
-    ToDate.clear()
-    ToDate.send_keys(ToD)
-    SubmitButton = driver.find_element("id", "submit_download")
-    SubmitButton.click()
-    time.sleep(6)
-    worksheetcopyab(filename,filelocation + file, "CreditCard_20"+FYr+FMth+FDte+"_20"+TYr+TMth+TDte,'Barclay' )
 def Fidelity(webpage,driver):
 
     # Open chosen webpage
@@ -477,6 +415,99 @@ def Fidelity(webpage,driver):
     filename = "Accounts_History.csv"
     sheetname = "Accounts_History"
     worksheetcopyab(location + filename,filelocation + file,sheetname,"FidTrans")
+def Barclay(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(4)
+    print(webpage)
+    print(driver.title)
+    # get through login requirements
+    'Switch over to login frame'
+    driver.switch_to.frame("login-iframe")
+    print(webpage)
+    print(driver.title)
+    #LoginName = driver.find_element("name","uxLoginForm.username")
+    #LoginName.clear()
+    cred = credretrieve("Barclay Old Navy", filelocation + file)
+    #LoginName.send_keys(cred[0])
+    Pword = driver.find_element("id","password")
+    Pword.clear()
+    Pword.send_keys(cred[1])
+
+    time.sleep(2)
+    SubmitButton = driver.find_element("id", "loginButton")
+    SubmitButton.click()
+    time.sleep(5)
+
+    # Go to the activity page so you can select a range to download to a spreadsheet
+    driver.get("https://www.barclaycardus.com/servicing/activity")
+    SubmitButton = driver.find_element("id", "download")
+    SubmitButton.click()
+    FrmDate = driver.find_element("id","downloadFromDate_input")
+    FrmDate.clear()
+    # Create date ranges based on current date and calculations
+    if str(date.today().month) != 1:
+        FMth = "01"
+    else:
+        FMth = str(date.today().month-1)
+    FDte= "01"
+    FYr= str(date.today().year)[-2:]
+    TMth= str(date.today().month)
+    TDte= str(date.today().day)
+    TYr= str(date.today().year)[-2:]
+
+    FromD = FMth + "/" + FDte + "/" + FYr
+    ToD = TMth + "/" + TDte + "/" + TYr
+    # This is the name of the file that is downloaded from the site
+    filename = Homeenv + "Downloads" + "\\" + "CreditCard_20"+FYr+FMth+FDte+"_20"+TYr+TMth+TDte+".csv"
+    FrmDate.send_keys(FromD)
+    ToDate = driver.find_element("id","downloadToDate_input")
+    ToDate.clear()
+    ToDate.send_keys(ToD)
+    SubmitButton = driver.find_element("id", "submit_download")
+    SubmitButton.click()
+    time.sleep(6)
+    worksheetcopyab(filename,filelocation + file, "CreditCard_20"+FYr+FMth+FDte+"_20"+TYr+TMth+TDte,'Barclay' )
+def Target(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(4)
+    print(webpage)
+    print(driver.title)
+    cred = credretrieve("Target", filelocation + file)
+    #dol = int(input("manually enter cred and then enter number to cont: "))
+    LoginName = driver.find_element("id", "username")
+    #LoginName.clear()
+    LoginName.send_keys(cred[0])
+    time.sleep(4)
+    Pword = driver.find_element("id", "password")
+    #Pword.clear()
+    Pword.send_keys(cred[1])
+    time.sleep(2)
+    SubmitButton = driver.find_element("id", "btnLogin")
+    SubmitButton.click()
+    time.sleep(2)
+    #Try Logging in a second time
+    LoginName = driver.find_element("id", "username")
+    #LoginName.clear()
+    LoginName.send_keys(cred[0])
+    time.sleep(4)
+    Pword = driver.find_element("id", "password")
+    #Pword.clear()
+    Pword.send_keys(cred[1])
+    time.sleep(2)
+    SubmitButton = driver.find_element("id", "btnLogin")
+    SubmitButton.click()
+    time.sleep(2)
+
+
+
+
+    # Go to the statements page so you can select a range to download to a spreadsheet
+    driver.get("https://rcam.target.com/Secure#/Transaction")
+    time.sleep(4)
+    mylnk = driver.find_element("id", "main")
+    copynpaste(mylnk,'Target')
 def Kohls(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -484,24 +515,16 @@ def Kohls(webpage,driver):
     print(webpage)
     print(driver.title)
     # get through login requirements
-    LoginName = driver.find_element("id", "input-panel1011")
+    LoginName = driver.find_element("id", "username")
     LoginName.clear()
     cred = credretrieve("Kohls", filelocation + file)
     LoginName.send_keys(cred[0])
-    time.sleep(2)
-    SubmitButton = driver.find_element("id", "button-panel1013")
-    SubmitButton.click()
-    time.sleep(2)
-    driver.switch_to.window(driver.window_handles[0])
-
-    # site = int(input("Continue to get through images and enter a number "))
-
-
-    # time.sleep(2)
-    Pword = driver.find_element("id", "input-panel1015")
+    Pword = driver.find_element("id", "password")
     Pword.clear()
     Pword.send_keys(cred[1])
-    SubmitButton = driver.find_element("id", "button-panel1017")
+
+    time.sleep(2)
+    SubmitButton = driver.find_element("id", "login")
     SubmitButton.click()
 
     site = int(input("Enter a number to continue once you are fully logged in "))
@@ -525,33 +548,6 @@ def Kohls(webpage,driver):
     time.sleep(3)
     SubmitButton = driver.find_element("id", "button-baseLogOut")
     SubmitButton.click()
-def Target(webpage,driver):
-    # Open chosen webpage
-    driver.get(webpage)
-    time.sleep(4)
-    print(webpage)
-    print(driver.title)
-
-    time.sleep(4)
-    LoginName = driver.find_element("id", "username")
-    LoginName.clear()
-    cred = credretrieve("Target", filelocation + file)
-    LoginName.send_keys(cred[0])
-    time.sleep(4)
-    Pword = driver.find_element("id", "password")
-    Pword.clear()
-    Pword.send_keys(cred[1])
-    # Second sign in
-    time.sleep(4)
-    SubmitButton = driver.find_element("id", "btnLogin")
-    SubmitButton.click()
-    site = int(input("Click Sign in and then press a number:  "))
-    time.sleep(2)
-    # Go to the statements page so you can select a range to download to a spreadsheet
-    #driver.get("https://rcam.target.com/Secure#/Transaction")
-    time.sleep(4)
-    mylnk = driver.find_element("id", "PayBillButton")
-    copynpaste(mylnk,'Target')
 def JcPenney(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -730,22 +726,23 @@ def main(s):
         driver = webdriver.Chrome(options=options)
         Fidelity("https://login.fidelity.com/ftgw/Fas/Fidelity/RtlCust/Login/Init?AuthRedUrl=https://oltx.fidelity.com/ftgw/fbc/ofsummary/defaultPage", driver)
     elif s == "Barclay Old Navy":
-        # Create Webdriver
-        driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
-        Barclay("https://cards.barclaycardus.com/", driver)
-    elif s ==  "Kohls":
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
         options.add_argument("--profile-directory=Default")
         # Create Webdriver
-        driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+        driver = webdriver.Chrome(options=options)
+        Barclay("https://cards.barclaycardus.com/", driver)
+    elif s ==  "Kohls":
+        # Create Webdriver
+        driver = webdriver.Chrome()
+        PyStealth.setup_selenium(driver)
         Kohls("https://credit.kohls.com/ecs/auth/?cid=AAAA4151001", driver)
     elif s == "Target":
         # Create Webdriver
-        driver = engagestealth()
+        driver = webdriver.Chrome()
+        PyStealth.setup_selenium(driver)
         Target("https://rcam.target.com/#/", driver)
     elif s == "JCPenny":
-        # Create Webdriver
-        driver = engagestealth()
+        driver = webdriver.Chrome(options=options)
         JcPenney("https://jcpenney.syf.com/accounts/login/?token=eyJraWQiOiIyMTZiMTQzMC1mOTc2LTQ1NTktYjRhZi0yMzc3OWExODdjM2YiLCJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwMHNmbERkMGpZVWNFdVpOOUlydkNwNk1WQWF5QmlkbSIsImludGVyYWN0aW9uSWQiOiI0ODA3NTVjNi02ZTcxLTQyYTEtYWJkZi1iMTJlYjJhOWU4OGMiLCJyZXR1cm5UbyI6Imh0dHBzOlwvXC93d3cuc3luY2hyb255LmNvbVwvYWNjb3VudHNcLz9jbGllbnQ9amNwZW5uZXkiLCJpc3MiOiJhdXRoLnN5Zi5jb20iLCJleHAiOjE3MDQ0MTc5OTMsImlhdCI6MTcwNDQxNzk2MywianRpIjoiZWUyYWNlMzctMjYxZi00NzhmLTk1ZGQtYzQ3MjNlZWMwMDc0In0.Qro23fDAIetOtSmDRP4ceGDLoRLSI6fvEknQQ1XFO0DVo7nVMnatmdlxmgIpvLGI4UdloaPRd8dCmk7nGlnlxqJAgTWrQlYVL5IhjfCf7lmp6Q2xipZaEdzMnwWWe-0mceYnE8Eg8emELVZemsdGc5y3Mko5dG1W0zB6T3S3FV7wtfK2GoG1scKNa61Pe00GmDlqaVRYumwRbNklB5-CGmEGvx9u0ib_K9s9NG_EnWdVov9tgRz0ICTBNMIeDfEzwaBwLgCUwUaGMyft0ZqzwutXrh6HLNZkrM8ywKQzYRZhQo7GBrC7cT7IAqLhW8d38ut0iCQ0cdoVsikQM1ZKhA&ui_locales=en", driver)
     elif s == "State Farm IRA":
         # Create Webdriver
@@ -777,15 +774,32 @@ def main(s):
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
         chase("https://secure.chase.com/web/auth/dashboard#/dashboard/index/index", driver)
+    elif s == "End of Month Pull":
+        #Fidelity
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
+        driver = webdriver.Chrome(options=options)
+        Fidelity("https://login.fidelity.com/ftgw/Fas/Fidelity/RtlCust/Login/Init?AuthRedUrl=https://oltx.fidelity.com/ftgw/fbc/ofsummary/defaultPage",driver)
+        driver.quit()
+        #State Farm
+        driver = webdriver.Chrome(options=options)
+        StateFarmIRA("https://www.statefarm.com/finances", driver)
+        driver.quit()
+        #Principal
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
+        driver = webdriver.Chrome(options=options)
+        Principal("https://www.principal.com/", driver)
+        driver.quit()
+        #MESP 529
+        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        options.add_argument("--profile-directory=Default")
+        driver = webdriver.Chrome(options=options)
+        MESP("https://www.michigan-529.com/midtpl/auth/ll.cs", driver)
     else:
         quit()
     # Close the driver window
     driver.quit()
-
-
-
-
-
 
 sitedes = GUIView()
 print(sitedes[1])
