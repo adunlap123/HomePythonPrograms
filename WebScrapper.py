@@ -383,7 +383,7 @@ def Fidelity(webpage,driver):
     elementclicker(driver, "//a[@href]", "Positions ", "innerHTML", 1, True)
     time.sleep(3)
     elementclicker(driver,"//button","posweb-grid_top-download-button pvd-btn btn-anchor posweb-metrics","class",1,True)
-
+    donelogingin = int(input("Manually hit the download icon and Press 1 when done:  "))
     d = datetime.now()
     location = "C:" + "\\" + "Users" + "\\" + "akdsh" + "\\" + "Downloads" + "\\"
     filename = d.strftime("Portfolio_Positions_%b-%d-%Y.csv")
@@ -587,9 +587,11 @@ def StateFarmIRA(webpage,driver):
     LoginName = driver.find_element("name", "username")
     # Need to use Javascript to write to these fields
     cred = credretrieve("State Farm IRA", filelocation + file)
-    driver.execute_script("arguments[0].value = " + cred[0],LoginName)
+    LoginName.send_keys(cred[0])
+    #driver.execute_script("arguments[0].value = " + cred[0],LoginName)
     Passwrd = driver.find_element("name", "password")
-    driver.execute_script("arguments[0].value = "+ cred[1], Passwrd)
+    Passwrd.send_keys(cred[1])
+    #driver.execute_script("arguments[0].value = "+ cred[1], Passwrd)
     time.sleep(2)
     #this time I need to find the third instance of this buttton
     #elementclicker(driver, "//button", "Log in", "innerHTML", 3, True)
