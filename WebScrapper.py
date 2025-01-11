@@ -355,6 +355,8 @@ def HSA(webpage,driver):
     #mylnk.click()
     #time.sleep(3)
     # Switch back to regular window
+    site = input("Enter in a number to continue after clearing popup menu")
+
     driver.switch_to.window(driver.window_handles[0])
     elementclicker(driver,"//a[@href]","Cash Account","innerHTML",1,False)
     # justselect any button

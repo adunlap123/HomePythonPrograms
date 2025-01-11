@@ -115,6 +115,7 @@ def get_token(channel, url, pretoken ,tdelay,w_method):
 get_token("WHNS Fox Carolina","https://www.foxcarolina.com/livestream/","master.m3u8?access_token=",10,"w")
 get_token("Pix 11 New York","https://pix11.com/live/","rendition.m3u8?track=video-1",10,"a")
 get_token("WGN Chicago","https://wgntv.com/on-air/live-streaming/","rendition.m3u8?track=video-1&anvsid=",10,"a")
+get_token("KSNF 16 Missouri","https://www.fourstateshomepage.com/ksnf-stream/","rendition.m3u8?track=",10,"a")
 #get_token("Weather Nation","https://pluto.tv/us/live-tv/628bf0d780ccfd0007d5d5dc","use1-1.prd.pluto.tv",40,"a")
 get_token("KTLA 5 Los Angeles","https://ktla.com/on-air/live-streaming/","rendition.m3u8?track=",10,"a")
 get_token("Fox 8 Cleveland","https://fox8.com/on-air/live-streaming/","rendition.m3u8?track=video",15,"a")
