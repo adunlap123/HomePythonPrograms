@@ -169,23 +169,24 @@ def engagestealth():
 def chase(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
-    time.sleep(4)
+    time.sleep(6)
     # get through login requirements
     'Switch over to login frame'
-    driver.switch_to.frame("logonbox")
+    #driver.switch_to.frame("logonbox")
     print(webpage)
     print(driver.title)
-    LoginName = driver.find_element("id","userId")
+    LoginName = driver.find_element("id","userId-text-input-field")
     #LoginName.clear()
     cred = credretrieve("Chase Aaron", filelocation + file)
     LoginName.send_keys(cred[0])
-    Pword = driver.find_element("id","password")
+    Pword = driver.find_element("id","password-text-input-field")
     #Pword.clear()
     Pword.send_keys(cred[1])
     time.sleep(2)
-    #site = int(input("Manually sign in and enter a number to continue: "))
+
     SubmitButton = driver.find_element("id", "signin-button")
     SubmitButton.click()
+    site = int(input("Manually confirm and enter a number to continue: "))
     # driver.switch_to.defaultContent()
     # Switch selenium to new page 0 is the 1st tab 1 = second tab
     time.sleep(5)
@@ -661,7 +662,7 @@ def MESP(webpage,driver):
     Pword.send_keys(cred[1])
 
     elementclicker(driver,"//button","Log On","innerHTML",1,True)
-
+    site = input("Manually press login button then enter a number to continue")
     elementclicker(driver,"//button","View Details","innerHTML",1,True)
 
     src_elem = driver.find_element("id", "irrBtn")
@@ -695,14 +696,14 @@ def main(s):
     # Choose which site to scrape
     if s == "Chase Bank":
         # Retain cookies from session to session by using default user profile. This requires you to have Chrome first closed
-        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        options.add_argument("--profile-directory=Default")
+        #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        #options.add_argument("--profile-directory=Default")
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
-        chase("https://secure.chase.com/web/auth/dashboard#/dashboard/index/index", driver)
+        chase("https://www.chase.com/", driver)
     elif s == "BOA Cotina":
-        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        options.add_argument("--profile-directory=Default")
+        #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        #options.add_argument("--profile-directory=Default")
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
         BOA("https://www.bankofamerica.com/", driver)
@@ -718,8 +719,8 @@ def main(s):
         driver = webdriver.Chrome(options=options)
         HSA("https://myhealth.bankofamerica.com/Login.aspx?ReturnUrl=%2f", driver)
     elif s == "Fidelity":
-        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        options.add_argument("--profile-directory=Default")
+        #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        #options.add_argument("--profile-directory=Default")
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
         Fidelity("https://login.fidelity.com/ftgw/Fas/Fidelity/RtlCust/Login/Init?AuthRedUrl=https://oltx.fidelity.com/ftgw/fbc/ofsummary/defaultPage", driver)
@@ -749,15 +750,15 @@ def main(s):
         StateFarmIRA("https://www.statefarm.com/finances", driver)
     elif s == "Principal":
         # Create Webdriver
-        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        options.add_argument("--profile-directory=Default")
+        #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        #options.add_argument("--profile-directory=Default")
         driver = webdriver.Chrome(options=options)
         #driver = engagestealth()
         Principal("https://www.principal.com/", driver)
     elif s == "MESP 529":
         # Create Webdriver
-        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        options.add_argument("--profile-directory=Default")
+        #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        #options.add_argument("--profile-directory=Default")
         driver = webdriver.Chrome(options=options)
         MESP("https://www.michigan-529.com/midtpl/auth/ll.cs", driver)
     elif s == "Chase and BoA":
