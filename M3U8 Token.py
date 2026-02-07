@@ -76,6 +76,7 @@ def get_token(channel, url, pretoken ,tdelay,w_method):
     if channel == "Pix 11 New York":
         #driver.switch_to.frame("p3")
         elementclicker(driver, "//*", "p3-splash-splash-img-splash-play-button", "id", 1, True)
+
     #if channel == "Weather Nation":
     #    time.sleep(5)
     #    elementclicker(driver, "//a[@href]", "Live TV", "innerHTML", 1, False)
@@ -112,13 +113,13 @@ def get_token(channel, url, pretoken ,tdelay,w_method):
         print("No GET requests found.")
 
 #get_token("https://thetvapp.to/tv/mtv-live-stream/","MTVEast.m3u8?token=",30,"a")
-get_token("WHNS Fox Carolina","https://www.foxcarolina.com/livestream/","master.m3u8?access_token=",10,"w")
-#get_token("Pix 11 New York","https://pix11.com/live/","rendition.m3u8?track=video-1",20,"a")
+get_token("WHNS Fox Carolina","https://www.foxcarolina.com/livestream/","master.m3u8?access_token=",1,"w")
+get_token("KSNF 16 Missouri","https://www.fourstateshomepage.com/ksnf-stream/","rendition.m3u8?track=",0,"a")
+get_token("WAVY-TV Norfolk VA","https://www.wavy.com/video-center/live-stream/","manifest.m3u8?encp=",0,"a")
+get_token("KOLR 10 Missouri","https://www.ozarksfirst.com/live-stream/","rendition.m3u8?track=",0,"a")
 get_token("WGN Chicago","https://wgntv.com/on-air/live-streaming/","rendition.m3u8?track=video-1&anvsid=",15,"a")
-get_token("KSNF 16 Missouri","https://www.fourstateshomepage.com/ksnf-stream/","rendition.m3u8?track=",10,"a")
-get_token("KOLR 10 Missouri","https://www.ozarksfirst.com/live-stream/","rendition.m3u8?track=",10,"a")
-#get_token("Weather Nation","https://pluto.tv/us/live-tv/628bf0d780ccfd0007d5d5dc","use1-1.prd.pluto.tv",40,"a")
 get_token("KTLA 5 Los Angeles","https://ktla.com/on-air/live-streaming/","rendition.m3u8?track=",10,"a")
 get_token("Fox 8 Cleveland","https://fox8.com/on-air/live-streaming/","rendition.m3u8?track=video",15,"a")
-
+#get_token("Weather Nation","https://pluto.tv/us/live-tv/628bf0d780ccfd0007d5d5dc","use1-1.prd.pluto.tv",40,"a")
+#get_token("Pix 11 New York","https://pix11.com/live/","rendition.m3u8?track=video-1",20,"a")
 print(str(fnd_links) + " out of " + str(num_links) + " links found")
