@@ -1,10 +1,11 @@
 import time
 from urllib.parse import uses_relative
-
+from selenium import webdriver
 import openpyxl as xl
 import os
 import win32com.client
 import customtkinter
+import undetected_chromedriver as uc
 from adodbapi.apibase import cvtString
 from openpyxl import load_workbook
 from selenium import webdriver
@@ -113,6 +114,25 @@ def elementclicker(Webpage, XpathFilter,  SrchCriteria, SrchAttrib, Itercount, J
     #innerHTML will search for text on the actual webpage
     #class will search for a particular class name
     #Xpath can be //button, //* all elements, //a[@href] for all h references
+def elementselector(Webpage, XpathFilter,  SrchCriteria, SrchAttrib):
+    time.sleep(1)
+    print("Initiating Element Selector for Search Criteria: " + SrchCriteria)
+    links = Webpage.find_elements("xpath", XpathFilter)
+    i = 1
+    t = 0
+    for link in links:
+        if SrchCriteria in link.get_attribute(SrchAttrib):
+            print("found link Selector"  + " of: " + SrchCriteria)
+            t=1
+            return link
+            break
+    if t==0:
+        print("I could not find selector link for: " + SrchCriteria + ". Check Xpath filter and srchcriteria")
+    time.sleep(1)
+    #innerHTML will search for text on the actual webpage
+    #class will search for a particular class name
+    #Xpath can be //button, //* all elements, //a[@href] for all h references
+
 def deleteandrecreate(filename,sheetname):
     wb=load_workbook(filename)
     ws= wb[sheetname]
@@ -154,7 +174,7 @@ def engagestealth():
     options.add_experimental_option('useAutomationExtension', False)
     s = Service(
         #Homeenv + '.wdm\\drivers\\chromedriver\\win64\\120.0.6099.109\\chromedriver-win32\\chromedriver.exe')
-        Homeenv + '.wdm\\drivers\\chromedriver\\win64\\131.0.6778.85\\chromedriver-win32\\chromedriver.exe')
+        Homeenv + '.wdm\\drivers\\chromedriver\\win64\\136.0.7103.92\\chromedriver-win64\\chromedriver.exe')
     driver = webdriver.Chrome(service=s, options=options)
     # Selenium Stealth settings
     stealth(driver,
@@ -293,17 +313,17 @@ def BOA(webpage,driver):
     print(webpage)
     print(driver.title)
     # get through login requirements
-    LoginName = driver.find_element("name", "onlineId1")
+    LoginName = driver.find_element("name", "oid")
     #LoginName.clear()
     cred = credretrieve("BOA Cotina", filelocation + file)
     LoginName.send_keys(cred[0])
-    Pword = driver.find_element("name", "passcode1")
+    Pword = driver.find_element("name", "pass")
     #Pword.clear()
     Pword.send_keys(cred[1])
     time.sleep(2)
 
-    elementclicker(driver, "//button", "Log In", "innerHTML", 1, True)
-    #site = input("Manually push in log in button and then continue here with a number: ")
+    elementclicker(driver, "//button", "Log in", "innerHTML", 1, True)
+    site = input("Manually go through auth code and then continue here with a number: ")
 
     time.sleep(6)
     # Set driver to resulting website change
@@ -367,17 +387,18 @@ def Fidelity(webpage,driver):
 
     # Open chosen webpage
     driver.get(webpage)
-    # get through login requirements
+
     LoginName = driver.find_element("id", "dom-username-input")
     LoginName.clear()
     cred = credretrieve("Fidelity", filelocation + file)
     LoginName.send_keys(cred[0])
+
     Pword = driver.find_element("id", "dom-pswd-input")
     Pword.clear()
     Pword.send_keys(cred[1])
+
     elementclicker(driver, "//button", "Log in", "innerHTML", 1, False)
-
-
+    site = int(input("Manually Login and type a number to continue"))
     time.sleep(5)
     # Submit sent text code button
     elementclicker(driver, "//button", "Text me the code", "innerHTML", 1, False)
@@ -418,6 +439,18 @@ def Fidelity(webpage,driver):
     filename = "Accounts_History.csv"
     sheetname = "Accounts_History"
     worksheetcopyab(location + filename,filelocation + file,sheetname,"FidTrans")
+def FidelityManualDownload():
+    d = datetime.now()
+    location = "C:" + "\\" + "Users" + "\\" + "akdsh" + "\\" + "Downloads" + "\\"
+    filename = d.strftime("Portfolio_Positions_%b-%d-%Y.csv")
+    sheetname = d.strftime("Portfolio_Positions_%b-%d-%Y")
+    worksheetcopyab(location + filename,filelocation + file,sheetname,"FidPositions")
+    d = datetime.now()
+    location = "C:" + "\\" + "Users" + "\\" + "akdsh" + "\\" + "Downloads" + "\\"
+    filename = "Accounts_History.csv"
+    sheetname = "Accounts_History"
+    worksheetcopyab(location + filename,filelocation + file,sheetname,"FidTrans")
+
 def Barclay(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -592,6 +625,9 @@ def StateFarmIRA(webpage,driver):
     cred = credretrieve("State Farm IRA", filelocation + file)
     LoginName.send_keys(cred[0])
     #driver.execute_script("arguments[0].value = " + cred[0],LoginName)
+    SubmitButton = driver.find_element("id", "submitButton")
+    SubmitButton.click()
+    time.sleep(3)
     Passwrd = driver.find_element("name", "password")
     Passwrd.send_keys(cred[1])
     #driver.execute_script("arguments[0].value = "+ cred[1], Passwrd)
@@ -616,7 +652,7 @@ def Principal(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
     time.sleep(3)
-    elementclicker(driver, "//a[@href]", "Log in", "innerHTML", 1, False)
+    #elementclicker(driver, "//a[@href]", "Log in", "innerHTML", 1, False)
     time.sleep(3)
     print(webpage)
     print(driver.title)
@@ -626,23 +662,18 @@ def Principal(webpage,driver):
     LoginName.send_keys(cred[0])
     elementclicker(driver,"//input","button button-primary","class",1,True)
     time.sleep(3)
-    Pword = driver.find_element("id", "input61")
+    Pword = driver.find_element("id", "input62")
     Pword.clear()
     Pword.send_keys(cred[1])
     elementclicker(driver,"//input","button button-primary","class",1,True)
     time.sleep(2)
     site = int(input("Press 1 after entering in the 2 factor code: "))
     # I had to manually do this one to find a link that I can issue the screen copy command against
-    links = driver.find_elements("xpath", "//button")
-    for link in links:
-        if "Link a new account" in link.get_attribute("innerHTML"):
-            print("found link")
-            copynpaste(link, '401KCotina')
-            break
-    #Switch to Contibution History
+    link = elementselector(driver, "//*", "Link a new account", "innerHTML")
+    copynpaste(link, '401KCotina')
     driver.get("https://secure05.principal.com/RetirementServiceCenter/memberview?page_name=accounthistorysummary&contract_num=370154&id_num=uJ9EcXgqUTOxy4_7ZDqOjg==")
-    time.sleep(3)
-    link = driver.find_element("id", "navigate-linkText2-overview")
+    time.sleep(5)
+    link = elementselector(driver, "//*", "Account history", "innerHTML")
     copynpaste(link, '401CoContrib')
     elementclicker(driver, "//a[@href]", "Log out", "innerHTML", 1, True)
 def MESP(webpage,driver):
@@ -687,6 +718,7 @@ def main(s):
     # pip install openpyxl
     # pip install selenium-stealth
     # pip install customtkinter
+    # pip install undetected - chromedriver
     options = Options()
     # show browser window
     options.add_experimental_option("detach",True)
@@ -719,11 +751,15 @@ def main(s):
         driver = webdriver.Chrome(options=options)
         HSA("https://myhealth.bankofamerica.com/Login.aspx?ReturnUrl=%2f", driver)
     elif s == "Fidelity":
-        #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
+        # Path to the Chrome browser executable
+        # Set the path to the Chrome executable
+        #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data\\Default")
         #options.add_argument("--profile-directory=Default")
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
-        Fidelity("https://login.fidelity.com/ftgw/Fas/Fidelity/RtlCust/Login/Init?AuthRedUrl=https://oltx.fidelity.com/ftgw/fbc/ofsummary/defaultPage", driver)
+        #driver = uc.Chrome(headless=True, use_subprocess=True)
+        #Fidelity("https://digital.fidelity.com/prgw/digital/login/full-page", driver)
+        FidelityManualDownload()
     elif s == "Barclay Old Navy":
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
         options.add_argument("--profile-directory=Default")
@@ -754,7 +790,9 @@ def main(s):
         #options.add_argument("--profile-directory=Default")
         driver = webdriver.Chrome(options=options)
         #driver = engagestealth()
-        Principal("https://www.principal.com/", driver)
+
+        Principal("https://accounts.principal.com/app/bookmark/0oadm2qe1orihoKba5d7/login", driver)
+        #Principal("https://www.principal.com/", driver)
     elif s == "MESP 529":
         # Create Webdriver
         #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
@@ -762,18 +800,10 @@ def main(s):
         driver = webdriver.Chrome(options=options)
         MESP("https://www.michigan-529.com/midtpl/auth/ll.cs", driver)
     elif s == "Chase and BoA":
-        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        options.add_argument("--profile-directory=Default")
-        # Create Webdriver
+        driver = webdriver.Chrome(options=options)
+        chase("https://www.chase.com/", driver)
         driver = webdriver.Chrome(options=options)
         BOA("https://www.bankofamerica.com/", driver)
-        driver.quit()
-        # Retain cookies from session to session by using default user profile. This requires you to have Chrome first closed
-        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        options.add_argument("--profile-directory=Default")
-        # Create Webdriver
-        driver = webdriver.Chrome(options=options)
-        chase("https://secure.chase.com/web/auth/dashboard#/dashboard/index/index", driver)
     elif s == "End of Month Pull":
         #Fidelity
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
