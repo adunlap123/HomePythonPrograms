@@ -206,6 +206,7 @@ elif groupwatch == "3":
 
     quick_run("WFLD Fox 32 Chicago", find_url("WFLD"), "a")
     quick_run("WGN 9 Chicago", find_url("WGN 9"), "a")
+    #Milwaukee Group
     quick_run("Fox 6 Milwaukee",find_url("WITI FOX 6"),"a")
     quick_run("WISN 12 Milwaukee", find_url("WISN"), "a")
 
