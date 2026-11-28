@@ -40,8 +40,8 @@ def GUIView():
     label = customtkinter.CTkLabel(master = frame, text ="WebScrapper for Banking Information",font=("Roboto",24))
     label.pack(pady=12, padx=10)
 
-    Listing = ["Chase and BoA","Chase Bank", "BOA Cotina", "HSA BOA", "Chase Cotina", "Fidelity", "End of Month Pull", "Barclay Old Navy","Target","Kohls","JCPenny","State Farm IRA","Principal","MESP 529"]
-
+    Listing = ["Chase and BoA","Chase Bank", "BOA Cotina", "HSA BOA", "Chase Cotina", "Fidelity","State Farm IRA","Principal","MESP 529","Old National"]
+    #Listing = ["Chase and BoA", "Chase Bank", "BOA Cotina", "HSA BOA", "Chase Cotina", "Fidelity", "State Farm IRA", "Principal", "MESP 529", "End of Month Pull", "Barclay Old Navy", "Target", "Kohls", "JCPenny"]
     optionmenu_1 = customtkinter.CTkOptionMenu(master = frame, values=Listing, font=("Roboto",30))
     optionmenu_1.pack(pady=12, padx=10)
     optionmenu_1.set("Select Site to Scrape")
@@ -268,23 +268,21 @@ def chase(webpage,driver):
 def chaseCotina(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
-    time.sleep(4)
+    time.sleep(6)
     # get through login requirements
     'Switch over to login frame'
-    driver.switch_to.frame("logonbox")
     print(webpage)
     print(driver.title)
-    LoginName = driver.find_element("id","userId")
-    #LoginName.clear()
+    LoginName = driver.find_element("id","userId-text-input-field")
     cred = credretrieve("Chase Cotina", filelocation + file)
     LoginName.send_keys(cred[0])
-    Pword = driver.find_element("id","password")
-    #Pword.clear()
+    Pword = driver.find_element("id","password-text-input-field")
     Pword.send_keys(cred[1])
     time.sleep(2)
-    #site = int(input("Manually sign in and enter a number to continue: "))
+
     SubmitButton = driver.find_element("id", "signin-button")
     SubmitButton.click()
+    site = int(input("Manually confirm and enter a number to continue: "))
     # driver.switch_to.defaultContent()
     # Switch selenium to new page 0 is the 1st tab 1 = second tab
     time.sleep(5)
@@ -292,7 +290,6 @@ def chaseCotina(webpage,driver):
     print(driver.title)
 
     # get Credit Card Data
-    #driver.get("https://secure.chase.com/web/auth/dashboard#/dashboard/summary/1101461894/CARD/BAC")
     driver.get("https://secure.chase.com/web/auth/dashboard#/dashboard/overview/index;flyout=accountSummary,1101461894,CARD,BAC,microApp")
     time.sleep(4)
     # Change Dropdown Selection
@@ -306,6 +303,34 @@ def chaseCotina(webpage,driver):
     select.click()
     mylnk = driver.find_element("id", "slideIn-accountSummaryAction-requestCardPayment")
     copynpaste(mylnk,'ChaseCot')
+
+def OldNational(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(6)
+    # get through login requirements
+    'Switch over to login frame'
+    print(webpage)
+    print(driver.title)
+    elementclicker(driver, "//button", "Login", "innerHTML", 1, True)
+    LoginName = driver.find_element("name","userid")
+    cred = credretrieve("Old National", filelocation + file)
+    LoginName.send_keys(cred[0])
+    time.sleep(2)
+    Pword = driver.find_element("name","password")
+    Pword.send_keys(cred[1])
+    time.sleep(2)
+    # This time get the second instnace of the Login button
+    elementclicker(driver, "//button", "Login", "innerHTML", 2, True)
+    site = int(input("Manually confirm and enter a number to continue: "))
+    time.sleep(2)
+    driver.get("https://onlinebanking.oldnational.com/dbank/live/app/home/olb/history?accountId=D0")
+    time.sleep(8)
+    #Need to switch to the iframe that holds the table
+    driver.switch_to.frame(0)
+    mylnk = driver.find_element("id", "download-transactions-button")
+    copynpaste(mylnk,'OldNational')
+
 def BOA(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -352,7 +377,7 @@ def BOA(webpage,driver):
 def HSA(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
-    time.sleep(4)
+    time.sleep(6)
     print(webpage)
     print(driver.title)
     # get through login requirements
@@ -362,6 +387,7 @@ def HSA(webpage,driver):
     LoginName.send_keys(cred[0])
     SubmitButton = driver.find_element("id", "ctl00_ctl00_PageContent_Body_LoginPageCustomContent_ctl01_btnNext_panel")
     SubmitButton.click()
+    time.sleep(4)
     Pword = driver.find_element("id", "ctl00_ctl00_PageContent_Body_LoginPageCustomContent_ctl01_txtPassword_ctl02")
     Pword.clear()
     Pword.send_keys(cred[1])
@@ -387,7 +413,7 @@ def Fidelity(webpage,driver):
 
     # Open chosen webpage
     driver.get(webpage)
-
+    time.sleep(6)
     LoginName = driver.find_element("id", "dom-username-input")
     LoginName.clear()
     cred = credretrieve("Fidelity", filelocation + file)
@@ -627,24 +653,22 @@ def StateFarmIRA(webpage,driver):
     #driver.execute_script("arguments[0].value = " + cred[0],LoginName)
     SubmitButton = driver.find_element("id", "submitButton")
     SubmitButton.click()
-    time.sleep(3)
+    time.sleep(5)
     Passwrd = driver.find_element("name", "password")
     Passwrd.send_keys(cred[1])
+    SubmitButton.click()
     #driver.execute_script("arguments[0].value = "+ cred[1], Passwrd)
     time.sleep(2)
-    #this time I need to find the third instance of this buttton
-    #elementclicker(driver, "//button", "Log in", "innerHTML", 3, True)
-    #elementclicker(driver, "//button", "submitButton", "id", 1, True)
     site = input("Manually press login button then enter a number to continue")
 
-    print("Waiting at least 10 seconds for it to continue through login and verify identity")
-    #time.sleep(10)
+    print("Waiting at least 3 seconds for it to continue through login and verify identity")
+    time.sleep(3)
 
     # I had to manually do this one to find a link that I can issue the screen copy command against
     links = driver.find_elements("xpath", "//a[@href]")
     i = 1
     for link in links:
-        if "Bills" in link.get_attribute("innerHTML"):
+        if "bills" in link.get_attribute("innerHTML"):
             print("found link")
             copynpaste(link, 'StateFarmIRA')
             break
@@ -679,20 +703,22 @@ def Principal(webpage,driver):
 def MESP(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
-    time.sleep(2)
+    time.sleep(4)
     print(webpage)
     print(driver.title)
-    LoginName = driver.find_element("id", "form_username")
-    LoginName.clear()
+    print("Manually Log in")
+    #LoginName = driver.find_element("name", "username")
+    #LoginName.clear()
     cred = credretrieve("MESP 529", filelocation + file)
-    LoginName.send_keys(cred[0])
-    elementclicker(driver,"//button","Continue","innerHTML",1,True)
+    #LoginName.send_keys(cred[0])
+    #Pword = driver.find_element("name", "Password")
+    #Pword.clear()
+    #Pword.send_keys(cred[1])
+    #elementclicker(driver,"//button","Next","innerHTML",1,True)
 
-    Pword = driver.find_element("id", "form_password")
-    Pword.clear()
-    Pword.send_keys(cred[1])
 
-    elementclicker(driver,"//button","Log On","innerHTML",1,True)
+
+    #elementclicker(driver,"//button","Log On","innerHTML",1,True)
     site = input("Manually press login button then enter a number to continue")
     elementclicker(driver,"//button","View Details","innerHTML",1,True)
 
@@ -725,41 +751,46 @@ def main(s):
 
     # maximize window
     # driver.maximize_window()
-    # Choose which site to scrape
+
+    # Set the path to the Chrome executable
+    service = Service(r"C:\Users\akdsh\PycharmProjects\HomePythonPrograms\venv\chromedriver.exe")  # or Service("/path/to/chromedriver")
+    options.add_argument(r"user-data-dir=C:\ChromeProfile")
+    options.add_argument("--profile-directory=Default")
+    options.add_argument("--disable-blink-features=AutomationControlled")
+    options.add_argument("--log-level=3")
+    options.add_argument("--disable-logging")
+    options.add_experimental_option("excludeSwitches", ["enable-logging"])
+    # Choose which site to scrap
     if s == "Chase Bank":
         # Retain cookies from session to session by using default user profile. This requires you to have Chrome first closed
-        #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        #options.add_argument("--profile-directory=Default")
         # Create Webdriver
-        driver = webdriver.Chrome(options=options)
+        driver = webdriver.Chrome(service=service, options=options)
+        #driver = webdriver.Chrome(options=options)
         chase("https://www.chase.com/", driver)
     elif s == "BOA Cotina":
-        #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        #options.add_argument("--profile-directory=Default")
         # Create Webdriver
         driver = webdriver.Chrome(options=options)
         BOA("https://www.bankofamerica.com/", driver)
     elif s == "Chase Cotina":
-        # Retain cookies from session to session by using default user profile. This requires you to have Chrome first closed
-        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        options.add_argument("--profile-directory=Default")
         # Create Webdriver
-        driver = webdriver.Chrome(options=options)
-        chaseCotina("https://secure.chase.com/web/auth/dashboard#/dashboard/index/index", driver)
+        driver = webdriver.Chrome(service=service, options=options)
+        chaseCotina("https://www.chase.com/", driver)
     elif s == "HSA BOA":
         # Create Webdriver
-        driver = webdriver.Chrome(options=options)
+        driver = webdriver.Chrome(service=service, options=options)
         HSA("https://myhealth.bankofamerica.com/Login.aspx?ReturnUrl=%2f", driver)
     elif s == "Fidelity":
-        # Path to the Chrome browser executable
-        # Set the path to the Chrome executable
-        #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data\\Default")
-        #options.add_argument("--profile-directory=Default")
         # Create Webdriver
-        driver = webdriver.Chrome(options=options)
+        driver = webdriver.Chrome(service=service, options=options)
         #driver = uc.Chrome(headless=True, use_subprocess=True)
-        #Fidelity("https://digital.fidelity.com/prgw/digital/login/full-page", driver)
-        FidelityManualDownload()
+        Fidelity("https://digital.fidelity.com/prgw/digital/login/full-page", driver)
+        #FidelityManualDownload()
+    elif s == "Old National":
+        # Create Webdriver
+        driver = webdriver.Chrome(service=service, options=options)
+        OldNational("https://www.oldnational.com/digital-banking/", driver)
+
+
     elif s == "Barclay Old Navy":
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
         options.add_argument("--profile-directory=Default")
@@ -782,50 +813,27 @@ def main(s):
         JcPenney("https://jcpenney.syf.com/accounts/login/?token=eyJraWQiOiIyMTZiMTQzMC1mOTc2LTQ1NTktYjRhZi0yMzc3OWExODdjM2YiLCJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJwMHNmbERkMGpZVWNFdVpOOUlydkNwNk1WQWF5QmlkbSIsImludGVyYWN0aW9uSWQiOiI0ODA3NTVjNi02ZTcxLTQyYTEtYWJkZi1iMTJlYjJhOWU4OGMiLCJyZXR1cm5UbyI6Imh0dHBzOlwvXC93d3cuc3luY2hyb255LmNvbVwvYWNjb3VudHNcLz9jbGllbnQ9amNwZW5uZXkiLCJpc3MiOiJhdXRoLnN5Zi5jb20iLCJleHAiOjE3MDQ0MTc5OTMsImlhdCI6MTcwNDQxNzk2MywianRpIjoiZWUyYWNlMzctMjYxZi00NzhmLTk1ZGQtYzQ3MjNlZWMwMDc0In0.Qro23fDAIetOtSmDRP4ceGDLoRLSI6fvEknQQ1XFO0DVo7nVMnatmdlxmgIpvLGI4UdloaPRd8dCmk7nGlnlxqJAgTWrQlYVL5IhjfCf7lmp6Q2xipZaEdzMnwWWe-0mceYnE8Eg8emELVZemsdGc5y3Mko5dG1W0zB6T3S3FV7wtfK2GoG1scKNa61Pe00GmDlqaVRYumwRbNklB5-CGmEGvx9u0ib_K9s9NG_EnWdVov9tgRz0ICTBNMIeDfEzwaBwLgCUwUaGMyft0ZqzwutXrh6HLNZkrM8ywKQzYRZhQo7GBrC7cT7IAqLhW8d38ut0iCQ0cdoVsikQM1ZKhA&ui_locales=en", driver)
     elif s == "State Farm IRA":
         # Create Webdriver
-        driver = webdriver.Chrome(options=options)
+        driver = webdriver.Chrome(service=service, options=options)
         StateFarmIRA("https://www.statefarm.com/finances", driver)
     elif s == "Principal":
         # Create Webdriver
-        #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        #options.add_argument("--profile-directory=Default")
-        driver = webdriver.Chrome(options=options)
+        driver = webdriver.Chrome(service=service, options=options)
         #driver = engagestealth()
 
         Principal("https://accounts.principal.com/app/bookmark/0oadm2qe1orihoKba5d7/login", driver)
         #Principal("https://www.principal.com/", driver)
     elif s == "MESP 529":
         # Create Webdriver
-        #options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        #options.add_argument("--profile-directory=Default")
-        driver = webdriver.Chrome(options=options)
+        driver = webdriver.Chrome(service=service, options=options)
         MESP("https://www.michigan-529.com/midtpl/auth/ll.cs", driver)
     elif s == "Chase and BoA":
-        driver = webdriver.Chrome(options=options)
+        driver = webdriver.Chrome(service=service, options=options)
         chase("https://www.chase.com/", driver)
-        driver = webdriver.Chrome(options=options)
+        driver = webdriver.Chrome(service=service, options=options)
         BOA("https://www.bankofamerica.com/", driver)
     elif s == "End of Month Pull":
         #Fidelity
-        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        options.add_argument("--profile-directory=Default")
         driver = webdriver.Chrome(options=options)
-        Fidelity("https://login.fidelity.com/ftgw/Fas/Fidelity/RtlCust/Login/Init?AuthRedUrl=https://oltx.fidelity.com/ftgw/fbc/ofsummary/defaultPage",driver)
-        driver.quit()
-        #State Farm
-        driver = webdriver.Chrome(options=options)
-        StateFarmIRA("https://www.statefarm.com/finances", driver)
-        driver.quit()
-        #Principal
-        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        options.add_argument("--profile-directory=Default")
-        driver = webdriver.Chrome(options=options)
-        Principal("https://www.principal.com/", driver)
-        driver.quit()
-        #MESP 529
-        options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
-        options.add_argument("--profile-directory=Default")
-        driver = webdriver.Chrome(options=options)
-        MESP("https://www.michigan-529.com/midtpl/auth/ll.cs", driver)
     else:
         quit()
     # Close the driver window
