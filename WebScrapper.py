@@ -9,7 +9,7 @@ import undetected_chromedriver as uc
 from adodbapi.apibase import cvtString
 from openpyxl import load_workbook
 from selenium import webdriver
-from pystealth import PyStealth
+#from pystealth import PyStealth
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import Select
 from selenium.webdriver.chrome.service import Service
@@ -19,7 +19,7 @@ from selenium.webdriver.common.keys import Keys
 from datetime import date
 from datetime import datetime
 from selenium.webdriver.chrome.service import Service
-from selenium_stealth import stealth
+#from selenium_stealth import stealth
 
 file = "Fidelity.xlsx"
 filelocation = "\\" + "\\" + "192.168.2.20" + "\\Documents\\"
@@ -167,25 +167,25 @@ def process_workbook(filename, sheetname):
     ws.paste
     wb.save
     xl.Application.Quit()
-def engagestealth():
-    options = Options()
-    options.add_argument("start-maximized")
-    options.add_experimental_option("excludeSwitches", ["enable-automation"])
-    options.add_experimental_option('useAutomationExtension', False)
-    s = Service(
-        #Homeenv + '.wdm\\drivers\\chromedriver\\win64\\120.0.6099.109\\chromedriver-win32\\chromedriver.exe')
-        Homeenv + '.wdm\\drivers\\chromedriver\\win64\\136.0.7103.92\\chromedriver-win64\\chromedriver.exe')
-    driver = webdriver.Chrome(service=s, options=options)
-    # Selenium Stealth settings
-    stealth(driver,
-            languages=["en-US", "en"],
-            vendor="Google Inc.",
-            platform="Win32",
-            webgl_vendor="Intel Inc.",
-            renderer="Intel Iris OpenGL Engine",
-            fix_hairline=True,
-            )
-    return driver
+#def engagestealth():
+#    options = Options()
+#    options.add_argument("start-maximized")
+#    options.add_experimental_option("excludeSwitches", ["enable-automation"])
+#    options.add_experimental_option('useAutomationExtension', False)
+#    s = Service(
+#        #Homeenv + '.wdm\\drivers\\chromedriver\\win64\\120.0.6099.109\\chromedriver-win32\\chromedriver.exe')
+#        Homeenv + '.wdm\\drivers\\chromedriver\\win64\\136.0.7103.92\\chromedriver-win64\\chromedriver.exe')
+#    driver = webdriver.Chrome(service=s, options=options)
+#    # Selenium Stealth settings
+#    stealth(driver,
+#            languages=["en-US", "en"],
+#            vendor="Google Inc.",
+#            platform="Win32",
+#            webgl_vendor="Intel Inc.",
+#            renderer="Intel Iris OpenGL Engine",
+#            fix_hairline=True,
+#            )
+#    return driver
 def chase(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -800,7 +800,7 @@ def main(s):
     elif s ==  "Kohls":
         # Create Webdriver
         driver = webdriver.Chrome()
-        PyStealth.setup_selenium(driver)
+        #PyStealth.setup_selenium(driver)
         Kohls("https://credit.kohls.com/ecs/auth/?cid=AAAA4151001", driver)
     elif s == "Target":
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
