@@ -1,0 +1,1308 @@
+import { useEffect, useMemo, useState } from "react";
+import api from "./api";
+import {
+    Box,
+    FormControl,
+    InputLabel,
+    MenuItem,
+    Select
+} from "@mui/material";
+import { DataGrid } from "@mui/x-data-grid";
+import TextField from "@mui/material/TextField";
+import Dialog from "@mui/material/Dialog";
+import DialogTitle from "@mui/material/DialogTitle";
+import DialogContent from "@mui/material/DialogContent";
+import DialogActions from "@mui/material/DialogActions";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Typography from "@mui/material/Typography";
+
+const filterStyle = {
+    width: 250,
+    "& .MuiInputLabel-root": {
+        color: "white"
+    },
+    "& .MuiOutlinedInput-root": {
+        color: "white"
+    },
+    "& .MuiOutlinedInput-notchedOutline": {
+        borderColor: "white"
+    },
+    "& .MuiSvgIcon-root": {
+        color: "white"
+    }
+};
+
+
+function App() {
+    const today = new Date();
+    const [selectedMonth, setSelectedMonth] =
+        useState(today.getMonth() + 1);
+    const [selectedYear, setSelectedYear] =
+        useState(today.getFullYear());
+    const [searchText, setSearchText] =
+        useState("");
+    const [transactions, setTransactions] =
+        useState([]);
+    const [accountFilter, setAccountFilter] =
+        useState("");
+    const [selectedRow, setSelectedRow] =
+        useState(null);
+    const [editOpen, setEditOpen] =
+        useState(false);
+    const [categoryFilter, setCategoryFilter] =
+        useState("");
+    const [categoryList, setCategoryList] =
+        useState([]);
+    const [dashboard, setDashboard] =
+        useState(null);
+    const [budgetReport, setBudgetReport] =
+        useState([]);
+    const [showBudgetReport, setShowBudgetReport] =
+        useState(false);
+    const [duplicateCount, setDuplicateCount] =
+        useState(1);
+
+    useEffect(() => {
+        loadTransactions();
+        loadDashboard();
+        loadCategories();
+        loadBudgetReport();
+    }, [selectedMonth, selectedYear]);
+
+    async function saveTransaction() {
+        if (selectedRow.id) {
+            await api.put(
+                `/transactions/${selectedRow.id}`,
+                selectedRow
+            );
+        } else {
+            await api.post(
+                "/transactions/",
+                selectedRow
+            );
+        }
+        setEditOpen(false);
+        loadTransactions();
+        loadDashboard();
+    }
+
+    async function loadDashboard() {
+        const response =
+            await api.get("/dashboard", {
+                params: {
+                year: selectedYear,
+                month: selectedMonth
+                }
+            });
+        setDashboard(
+            response.data
+        );
+    }
+    async function loadTransactions() {
+        try {
+            const response =
+                await api.get(
+                    "/transactions/"
+                );
+            setTransactions(
+                response.data
+            );
+        }
+        catch (error) {
+            console.error(error);
+        }
+    }
+    async function loadCategories() {
+        const response =
+            await api.get("/categories");
+        setCategoryList(
+            response.data
+        );
+    }
+    async function deleteTransaction() {
+        if (!selectedRow) {
+            return;
+        }
+        const confirmed = window.confirm(
+            `Delete transaction:\n\n${selectedRow.description}`
+        );
+        if (!confirmed) {
+            return;
+        }
+        try {
+            await api.delete(
+                `/transactions/${selectedRow.id}`
+            );
+            setEditOpen(false);
+            loadTransactions();
+            loadDashboard();
+        }
+        catch (error) {
+            console.error(error);
+            alert(
+                "Failed to delete transaction."
+            );
+        }
+    }
+    async function importTransactions() {
+        try {
+            const response =
+                await api.post(
+                    "/imports/fidelity"
+                );
+            alert(
+                `Import Complete\n\n` +
+                `Inserted: ${response.data.inserted}\n` +
+                `Duplicates: ${response.data.duplicates}`
+            );
+            loadTransactions();
+            loadDashboard();
+        }
+        catch (error) {
+            console.error(error);
+            alert(
+                "Import failed."
+            );
+        }
+    }
+
+    async function clearTransactions() {
+
+        const confirmed =
+            window.confirm(
+                "Delete ALL transactions?\n\n" +
+                "The transaction table will be completely emptied.\n\n" +
+                "This cannot be undone."
+            );
+        if (!confirmed) {
+            return;
+        }
+        try {
+            const response =
+                await api.delete("/transactions/");
+            alert(`Deleted ${response.data.deleted_records} transactions.`);
+            loadTransactions();
+            loadDashboard();
+        }
+        catch (error) {
+            console.error(error);
+            alert("Failed to clear transactions.");
+        }
+    }
+
+    const accounts = useMemo(() => {
+        return [
+            ...new Set(
+                transactions.map(
+                    t => t.account_name
+                )
+            )
+        ].sort();
+
+    }, [transactions]);
+
+    async function confirmImport() {
+        const confirmed =
+            window.confirm(
+                "Import transactions from Fidelity.xlsx?\n\n" +
+                "Any new transactions will be added to the database."
+            );
+        if (!confirmed) {
+            return;
+        }
+        await importTransactions();
+    }
+    async function refreshCategories() {
+        const confirmed =
+            window.confirm(
+                "Are you sure you want to refresh Categories?\n\n" +
+                "This will delete and reload all categories and keywords."
+            );
+        if (!confirmed) {
+            return;
+        }
+        try {
+            const response =
+                await api.post(
+                    "/category-keywords/refresh"
+                );
+            alert(
+                "Categories refreshed successfully.\n\n" +
+                `Imported: ${response.data.imported_categories}`
+            );
+            loadCategories();
+        }
+        catch (error) {
+            console.error(error);
+            alert(
+                "Category refresh failed."
+            );
+        }
+    }
+    async function loadBudgetReport() {
+        const response =
+            await api.get(
+                "/budget-report",
+                {
+                    params: {
+                        year: selectedYear,
+                        month: selectedMonth
+                    }
+                }
+            );
+        console.log(
+            "Budget report:",
+            response.data
+        );
+
+        setBudgetReport(
+            Array.isArray(response.data)
+                ? response.data
+                : []
+        );
+
+
+    }
+    async function duplicateTransaction() {
+        if (!selectedRow) {
+            return;
+        }
+        try {
+            const response =
+                await api.post(
+                    `/transactions/${selectedRow.id}/duplicate`,
+                    null,
+                    {
+                        params: {
+                            count:
+                                duplicateCount
+                        }
+                    }
+                );
+            alert(
+                `Successfully created ${
+                    response.data.duplicated
+                } duplicate transaction(s).`
+            );
+            setEditOpen(false);
+            loadTransactions();
+            loadDashboard();
+        }
+        catch (error) {
+            console.error(error);
+            alert(
+                "Duplicate failed."
+            );
+        }
+    }
+    async function exportTransactions() {
+        const exportDate =
+            new Date()
+                .toISOString()
+                .split("T")[0];
+        const filename =
+            `Financial Transaction List - ${exportDate}.csv`;
+        const headers = [
+            "ID",
+            "Transaction Date",
+            "Imported Date",
+            "Account",
+            "Description",
+            "Amount",
+            "Category",
+            "Notes"
+        ];
+        const rows =
+            filteredTransactions.map(
+                transaction => [
+                    transaction.id,
+                    transaction.transaction_date,
+                    transaction.imported_date,
+                    transaction.account_name,
+                    `"${transaction.description ?? ""}"`,
+                    transaction.amount,
+                    `"${transaction.category ?? ""}"`,
+                    `"${transaction.notes ?? ""}"`
+                ]
+            );
+        const csvContent = [
+            headers.join(","),
+            ...rows.map(
+                row => row.join(",")
+            )
+        ].join("\n");
+        const blob = new Blob(
+            [csvContent],
+            {
+                type:
+                    "text/csv;charset=utf-8;"
+            }
+        );
+        const url =
+            window.URL.createObjectURL(
+                blob
+            );
+        const link =
+            document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(
+            link
+        );
+        link.click();
+        document.body.removeChild(
+            link
+        );
+        window.URL.revokeObjectURL(
+            url
+        );
+    }
+    function newTransaction() {
+        setSelectedRow({
+            account_name: "",
+            transaction_date: new Date()
+                .toISOString()
+                .split("T")[0],
+            description: "",
+            amount: 0,
+            category: "",
+            notes: ""
+        });
+        setEditOpen(true);
+    }
+
+
+    const categories =
+        categoryList.map(
+            c => c.name
+        );
+
+    const filteredTransactions =
+    transactions.filter(t => {
+        const accountMatch =
+            !accountFilter ||
+            t.account_name === accountFilter;
+        const categoryMatch =
+            !categoryFilter ||
+            t.category === categoryFilter;
+        const searchMatch =
+            !searchText ||
+            t.description
+                ?.toLowerCase()
+                .includes(
+                    searchText.toLowerCase()
+                );
+        return (
+            accountMatch &&
+            categoryMatch &&
+            searchMatch
+        );
+    });
+
+    const totalFilteredAmount =
+        filteredTransactions.reduce(
+            (total, transaction) =>
+                total + (
+                    Number(
+                        transaction.amount
+                    ) || 0
+                ),
+            0
+        );
+
+    const columns = [
+        {
+            field: "id",
+            headerName: "ID",
+            width: 60
+        },
+        {
+            field: "transaction_date",
+            headerName: "Date",
+            width: 125
+        },
+        {
+            field: "imported_date",
+            headerName: "Imported",
+            width: 125
+        },
+        {
+            field: "account_name",
+            headerName: "Account",
+            width: 150
+        },
+        {
+            field: "description",
+            headerName: "Description",
+            width: 400
+        },
+        {
+            field: "amount",
+            headerName: "Amount",
+            width: 110,
+            type: "number",
+            renderCell: (params) => (
+                <span
+                    style={{
+                        color:
+                            params.value > 0
+                                ? "#4caf50"
+                                : "#f44336",
+                        fontWeight: "bold"
+                    }}
+                >
+                    {Number(params.value).toLocaleString(
+                        "en-US",
+                        {
+                            style: "currency",
+                            currency: "USD"
+                        }
+                    )}
+                </span>
+            )
+        },
+        {
+            field: "category",
+            headerName: "Category",
+            width: 150
+        },
+        {
+            field: "notes",
+            headerName: "Notes",
+            width: 300
+        }
+    ];
+
+    const categoriesOverBudget =
+        budgetReport.filter(item => item.remaining < 0).length;
+    const categoriesUnderBudget =
+        budgetReport.filter(item => item.remaining >= 0).length;
+    const totalBudget =
+        budgetReport.reduce(
+            (sum, item) =>
+                sum + (item.budget || 0),
+            0
+        );
+    const totalSpent =
+        budgetReport.reduce(
+            (sum, item) =>
+                sum + (item.spent || 0),
+            0
+        );
+    const totalRemaining =
+        totalBudget - totalSpent;
+
+    return (
+        <Box sx={{ p: 2 }}>
+            <h1>
+                Finance Tracker
+            </h1>
+            <Button
+                variant="contained"
+                color="primary"
+                onClick={confirmImport}
+                >
+                Import
+            </Button>
+            <Button
+                variant="contained"
+                color="secondary"
+                onClick={refreshCategories}
+                >
+                Refresh Categories
+            </Button>
+            <Button
+                variant="contained"
+                color="success"
+                onClick={newTransaction}
+                >
+                Add Transaction
+            </Button>
+            <Button
+                variant="contained"
+                color="error"
+                onClick={clearTransactions}
+            >
+                Clear Transactions
+            </Button>
+            <Button
+                variant="contained"
+                color="info"
+                onClick={exportTransactions}
+            >
+                Export CSV
+            </Button>
+            <TextField
+                label="Search Description"
+                value={searchText}
+                onChange={(e) =>
+                    setSearchText(e.target.value)
+                }
+                sx={{
+                    width: 400,
+                    mb: 2,
+                    "& .MuiInputLabel-root": {
+                        color: "white"
+                    },
+                    "& .MuiInputBase-input": {
+                        color: "white"
+                    },
+                    "& .MuiOutlinedInput-notchedOutline": {
+                        borderColor: "white"
+                    }
+                }}
+            />
+
+            <FormControl sx={filterStyle}>
+                <InputLabel>
+                    Month
+                </InputLabel>
+                <Select
+                    value={selectedMonth}
+                    label="Month"
+                    onChange={(e) =>
+                        setSelectedMonth(e.target.value)
+                    }
+                >
+                <MenuItem value={1}>January</MenuItem>
+                <MenuItem value={2}>February</MenuItem>
+                <MenuItem value={3}>March</MenuItem>
+                <MenuItem value={4}>April</MenuItem>
+                <MenuItem value={5}>May</MenuItem>
+                <MenuItem value={6}>June</MenuItem>
+                <MenuItem value={7}>July</MenuItem>
+                <MenuItem value={8}>August</MenuItem>
+                <MenuItem value={9}>September</MenuItem>
+                <MenuItem value={10}>October</MenuItem>
+                <MenuItem value={11}>November</MenuItem>
+                <MenuItem value={12}>December</MenuItem>
+            </Select>
+            </FormControl>
+
+            <FormControl sx={filterStyle}>
+                <InputLabel>
+                    Year
+                </InputLabel>
+                <Select
+                    value={selectedYear}
+                    label="Year"
+                    onChange={(e) =>
+                        setSelectedYear(e.target.value)
+                    }
+                >
+                    <MenuItem value={2026}>2026</MenuItem>
+                    <MenuItem value={2027}>2027</MenuItem>
+                    <MenuItem value={2028}>2028</MenuItem>
+                    <MenuItem value={2029}>2029</MenuItem>
+                </Select>
+            </FormControl>
+
+            {
+                dashboard && (
+                    <Box
+                        sx={{
+                            display: "flex",
+                            gap: 2,
+                            mb: 3
+                        }}
+                    >
+                        <Card sx={{ minWidth: 220 }}>
+                            <CardContent>
+                                <Typography>
+                                    Income
+                                </Typography>
+                                <Typography
+                                    variant="h5"
+                                >
+                                    $
+                                    {(dashboard?.income ?? 0)
+                                        .toLocaleString()}
+                                </Typography>
+                            </CardContent>
+                        </Card>
+                        <Card sx={{ minWidth: 220 }}>
+                            <CardContent>
+                                <Typography>
+                                    Expenses
+                                </Typography>
+                                <Typography
+                                    variant="h5"
+                                >
+                                    $
+                                    {(dashboard?.expenses ?? 0)
+                                        .toLocaleString()}
+                                </Typography>
+
+                            </CardContent>
+
+                        </Card>
+                        <Card sx={{ minWidth: 220 }}>
+                            <CardContent>
+                                <Typography>
+                                    Net
+                                </Typography>
+
+                                <Typography
+                                    variant="h5"
+                                >
+                                    $
+                                    {(dashboard?.net ?? 0)
+                                        .toLocaleString()}
+                                </Typography>
+
+                            </CardContent>
+                        </Card>
+                        <Card sx={{ minWidth: 220 }}>
+                            <CardContent>
+                                <Typography>
+                                    Transactions
+                                </Typography>
+                                <Typography
+                                    variant="h5"
+                                >
+                                    {
+                                        dashboard.transaction_count
+                                    }
+                                </Typography>
+                            </CardContent>
+                        </Card>
+                    </Box>
+
+
+                )
+            }
+
+            <Card
+                sx={{
+                    mb: 2,
+                    backgroundColor: "#2d3748",
+                    color: "white"
+                }}
+            >
+                <CardContent>
+                    <Typography variant="h6">
+                        Budget Status
+                    </Typography>
+                    <Typography>
+                        Under Budget:
+                        {" "}
+                        <strong>
+                            {categoriesUnderBudget}
+                        </strong>
+                    </Typography>
+                    <Typography>
+                        Over Budget:
+                        {" "}
+                        <strong>
+                            {categoriesOverBudget}
+                            </strong>
+                    </Typography>
+                    <Typography>
+                        Remaining:
+                        {" "}
+                        <strong
+                            style={{
+                                color:
+                                    totalRemaining < 0
+                                        ? "#f44336"
+                                        : "#4caf50"
+                            }}
+                        >
+                            {
+                                (totalRemaining ?? 0)
+                                    .toLocaleString(
+                                        "en-US",
+                                        {
+                                            style: "currency",
+                                            currency: "USD"
+                                        }
+                                    )
+                            }
+                        </strong>
+                    </Typography>
+                </CardContent>
+            </Card>
+
+            <Button
+                variant="contained"
+                color="info"
+                sx={{ mb: 2 }}
+                onClick={() =>
+                    setShowBudgetReport(
+                        !showBudgetReport
+                    )
+                }
+            >
+                {
+                    showBudgetReport
+                        ? "Hide Budget Report Details"
+                        : "Show Budget Report Details"
+                }
+            </Button>
+
+            {
+                showBudgetReport &&
+                budgetReport.length > 0 && (
+                    <Box sx={{ mt: 3 }}>
+                        <Typography
+                            variant="h5"
+                            sx={{ mb: 2 }}
+                        >
+                            Budget Report
+                        </Typography>
+                        <DataGrid
+                            rows={
+                                budgetReport.map(
+                                    (r,index) => ({
+                                        id: index,
+                                        ...r
+                                    })
+                                )
+                            }
+                            columns={[
+                                {
+                                    field: "category",
+                                    headerName: "Category",
+                                    width: 200
+                                },
+                                {
+                                    field: "budget",
+                                    headerName: "Budget",
+                                    width: 150,
+                                    renderCell: (params) =>
+                                        Number(
+                                            params.value ?? 0
+                                        ).toLocaleString(
+                                            "en-US",
+                                            {
+                                                style: "currency",
+                                                currency: "USD"
+                                            }
+                                        )
+                                },
+                                {
+                                    field: "spent",
+                                    headerName: "Spent",
+                                    width: 150,
+                                    renderCell: (params) =>
+                                        Number(
+                                            params.value ?? 0
+                                        ).toLocaleString(
+                                            "en-US",
+                                            {
+                                                style: "currency",
+                                                currency: "USD"
+                                            }
+                                        )
+                                },
+                                {
+                                    field: "remaining",
+                                    headerName: "Left",
+                                    width: 150,
+                                    renderCell: (params) => (
+                                        <span
+                                            style={{
+                                                color:
+                                                    params.value < 0
+                                                        ? "red"
+                                                        : "green",
+                                                fontWeight:
+                                                    "bold"
+                                            }}
+                                        >
+                                            {
+                                                Number(
+                                                    params.value
+                                                ).toLocaleString(
+                                                    "en-US",
+                                                    {
+                                                        style:
+                                                            "currency",
+                                                        currency:
+                                                            "USD"
+                                                    }
+                                                )
+                                            }
+                                        </span>
+
+                                    )
+                                },
+
+                                {
+                                    field: "percent_used",
+                                    headerName: "% Used",
+                                    width: 120,
+                                    renderCell: (params) => {
+                                        const value =
+                                            Number(params.value);
+
+                                        let color = "#4caf50";
+
+                                        if (value >= 100) {color = "#f44336";}
+                                        else if (value >= 80) {color = "#ff9800";}
+                                        return (
+                                            <span
+                                                style={{
+                                                    color,
+                                                    fontWeight: "bold"
+                                                }}
+                                            >
+                                                {value.toFixed(1)}%
+                                            </span>
+                                        );
+                                    }
+                                }
+
+                            ]}
+                            autoHeight
+                            hideFooter
+
+                            getRowClassName={(params) =>
+                                params.indexRelativeToCurrentPage % 2 === 0
+                                    ? "even-row"
+                                    : "odd-row"
+                            }
+                            sx={{
+                                backgroundColor: "#ffffff",
+
+                                "& .MuiDataGrid-columnHeaders": {
+                                    backgroundColor: "#f5f5f5",
+                                    borderBottom: "2px solid #d0d0d0"
+                                },
+
+                                "& .MuiDataGrid-columnHeaderTitle": {
+                                    color: "#222",
+                                    fontWeight: "bold"
+                                },
+
+                                "& .MuiDataGrid-cell": {
+                                    color: "#222"
+                                },
+
+                                "& .even-row": {
+                                    backgroundColor: "#ffffff"
+                                },
+
+                                "& .odd-row": {
+                                    backgroundColor: "#f8f9fa"
+                                },
+
+                                "& .MuiDataGrid-row:hover": {
+                                    backgroundColor:
+                                        "#e8f0fe !important"
+                                }
+                            }}
+
+                        />
+                    </Box>
+                )
+            }
+
+
+
+            <Box
+                sx={{
+                    display: "flex",
+                    gap: 2,
+                    mb: 2
+                }}
+            >
+                <FormControl sx={filterStyle}>
+                    <InputLabel>
+                        Account
+                    </InputLabel>
+                    <Select
+                        value={
+                            accountFilter
+                        }
+                        label="Account"
+                        onChange={(e) =>
+                            setAccountFilter(
+                                e.target.value
+                            )
+                        }
+                    >
+                        <MenuItem value="">
+                            All Accounts
+                        </MenuItem>
+                        {
+                            accounts.map(
+                                account => (
+                                    <MenuItem
+                                        key={
+                                            account
+                                        }
+
+                                        value={
+                                            account
+                                        }
+                                    >
+                                        {account}
+                                    </MenuItem>
+                                )
+                            )
+                        }
+                    </Select>
+
+                </FormControl>
+                <FormControl sx={filterStyle}>
+                    <InputLabel>
+                        Category
+                    </InputLabel>
+                    <Select
+                        value={categoryFilter}
+                        label="Category"
+                        onChange={(e) =>
+                            setCategoryFilter(e.target.value)
+                        }
+                    >
+                        <MenuItem value="">
+                            All Categories
+                        </MenuItem>
+                        {
+                            categories.map(
+                                category => (
+                                    <MenuItem
+                                        key={category}
+                                        value={category}
+                                    >
+                                        {category}
+                                    </MenuItem>
+                                )
+                            )
+                        }
+                    </Select>
+                </FormControl>
+
+                <Dialog
+                    open={editOpen}
+                    onClose={() =>
+                        setEditOpen(false)
+                    }
+                >
+                    <DialogTitle>
+                        Edit Transaction
+                    </DialogTitle>
+
+                    <DialogContent>
+                        {selectedRow && (
+                            <>
+                                <p>
+                                    {selectedRow.description}
+                                </p>
+                            <FormControl fullWidth>
+                                <InputLabel>
+                                    Category
+                                </InputLabel>
+                                <Select
+                                    value={
+                                        selectedRow.category || ""
+                                    }
+                                    label="Category"
+                                    onChange={(e) =>
+                                        setSelectedRow({
+                                            ...selectedRow,
+                                            category:
+                                                e.target.value
+                                        })
+                                    }
+                                >
+                                    {
+                                        categoryList.map(c => (
+                                            <MenuItem
+                                                key={c.id}
+                                                value={c.name}
+                                            >
+                                                {c.name}
+                                            </MenuItem>
+
+                                        ))
+                                    }
+                                </Select>
+                            </FormControl>
+                                <TextField
+                                    label="Date"
+                                    type="date"
+                                    fullWidth
+                                    margin="normal"
+                                    InputLabelProps={{
+                                        shrink: true
+                                    }}
+                                    value={selectedRow.transaction_date}
+                                    onChange={(e) =>
+                                        setSelectedRow({
+                                            ...selectedRow,
+                                            transaction_date:
+                                                e.target.value
+                                        })
+                                    }
+                                />
+
+                                <TextField
+                                    label="Account"
+                                    fullWidth
+                                    margin="normal"
+                                    value={selectedRow.account_name}
+                                    onChange={(e) =>
+                                        setSelectedRow({
+                                            ...selectedRow,
+                                            account_name:
+                                                e.target.value
+                                        })
+                                    }
+                                />
+
+                                <TextField
+                                    label="Description"
+                                    fullWidth
+                                    margin="normal"
+                                    value={selectedRow.description}
+                                    onChange={(e) =>
+                                        setSelectedRow({
+                                            ...selectedRow,
+                                            description:
+                                                e.target.value
+                                        })
+                                    }
+                                />
+
+                                <TextField
+                                    label="Amount"
+                                    type="number"
+                                    fullWidth
+                                    margin="normal"
+                                    value={selectedRow.amount}
+                                    onChange={(e) =>
+                                        setSelectedRow({
+                                            ...selectedRow,
+                                            amount:
+                                                Number(
+                                                    e.target.value
+                                                )
+                                        })
+                                    }
+                                />
+
+                                <TextField
+                                    label="Notes"
+                                    fullWidth
+                                    multiline
+                                    rows={4}
+                                    margin="normal"
+                                    value={
+                                        selectedRow.notes || ""
+                                    }
+                                    onChange={(e) =>
+                                        setSelectedRow({
+                                        ...selectedRow,
+                                        notes:
+                                            e.target.value
+                                        })
+                                    }
+                                />
+                            </>
+                        )}
+                    </DialogContent>
+                    <DialogActions>
+                        <Button
+                            color="warning"
+                            variant="contained"
+                            onClick={() =>
+                                setSelectedRow({
+                                    ...selectedRow,
+                                    category: null
+                                })
+                            }
+                        >
+                            Clear Category
+                        </Button>
+
+                        <Button
+                            color="info"
+                            variant="contained"
+                            onClick={duplicateTransaction}
+                        >
+                            Duplicate
+                        </Button>
+                        <Button
+                            color="error"
+                            variant="contained"
+                            onClick={deleteTransaction}
+                        >
+                            Delete
+                        </Button>
+                        <Button
+                            onClick={() =>
+                                setEditOpen(false)
+                            }
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="contained"
+                            onClick={saveTransaction}
+                        >
+                            Save
+                        </Button>
+                        <TextField
+                            label="Copies"
+                            type="number"
+                            size="small"
+                            value={duplicateCount}
+                            inputProps={{
+                                min: 1
+                            }}
+                            onChange={(e) =>
+                                setDuplicateCount(
+                                    Number(
+                                        e.target.value
+                                    )
+                                )
+                            }
+                            sx={{
+                                width: 100,
+                                mr: 1
+                            }}
+                        />
+
+                    </DialogActions>
+
+                </Dialog>
+            </Box>
+
+            <div
+                style={{
+                    height: 750
+                }}
+            >
+                <DataGrid
+                    rows={filteredTransactions}
+                    columns={columns}
+                    initialState={{
+                        sorting: {
+                            sortModel: [
+                                {
+                                    field: "transaction_date",
+                                    sort: "desc"
+                                }
+                            ]
+                        }
+                    }}
+
+                    onRowClick={(params) => {
+                        setSelectedRow(params.row);
+                        setEditOpen(true);
+                    }}
+                    pageSizeOptions={[25,50,100]}
+                    getRowClassName={(params) => {
+                        if (
+                            !params.row.category ||
+                            params.row.category.trim() === ""
+                        ) {
+                            return "missing-category";
+                        }
+                        return (
+                            params.indexRelativeToCurrentPage % 2 === 0
+                                ? "even-row"
+                                : "odd-row"
+                        );
+                    }}
+                    sx={{
+                        backgroundColor: "#ffffff",
+                        color: "#222",
+                        "& .MuiDataGrid-columnHeaders": {
+                            backgroundColor: "#f5f5f5",
+                            borderBottom: "2px solid #d0d0d0"
+                        },
+                        "& .MuiDataGrid-columnHeaderTitle": {
+                            color: "#222",
+                            fontWeight: "bold"
+                        },
+                        "& .MuiDataGrid-columnHeader": {
+                            color: "#222"
+                        },
+                        "& .MuiDataGrid-sortIcon": {
+                            color: "#222"
+                        },
+                        "& .MuiDataGrid-menuIcon button": {
+                            color: "#222"
+                        },
+                        "& .MuiDataGrid-cell": {
+                            color: "#222"
+                        },
+                        "& .even-row": {
+                            backgroundColor: "#ffffff"
+                        },
+                        "& .odd-row": {
+                            backgroundColor: "#f8f9fa"
+                        },
+                        "& .missing-category": {
+                            backgroundColor: "#fff9c4"
+                        },
+                        "& .MuiDataGrid-row:hover": {
+                            backgroundColor: "#e8f0fe !important"
+                        }
+                    }}
+
+                />
+
+            </div>
+
+            <Box
+                sx={{
+                    mt: 1,
+                    p: 1,
+                    color: "white",
+                    backgroundColor: "#1e1e1e",
+                    borderTop: "1px solid #444",
+                    display: "flex",
+                    justifyContent: "space-between"
+                }}
+            >
+                <div>
+                    Showing
+                    {" "}
+                    <strong>
+                        {filteredTransactions.length.toLocaleString()}
+                    </strong>
+                    {" "}
+                    transactions
+                    {" | "}
+                    Total:
+                    {" "}
+                    <strong>
+                        {
+                            totalFilteredAmount
+                                .toLocaleString(
+                                    "en-US",
+                                    {
+                                        style: "currency",
+                                        currency: "USD"
+                                    }
+                                )
+                        }
+                    </strong>
+                </div>
+
+                <div>
+                    Account:
+                    {" "}
+                    <strong>
+                        {accountFilter || "All"}
+                    </strong>
+
+                    {" | "}
+
+                    Category:
+                    {" "}
+                    <strong>
+                        {categoryFilter || "All"}
+                    </strong>
+                </div>
+            </Box>
+        </Box>
+    );
+}
+export default App;

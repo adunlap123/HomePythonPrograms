@@ -1,0 +1,1 @@
+FinanceTracker starter project with FastAPI, SQLite and React.
