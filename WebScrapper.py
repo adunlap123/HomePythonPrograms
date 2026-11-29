@@ -5,7 +5,7 @@ import openpyxl as xl
 import os
 import win32com.client
 import customtkinter
-import undetected_chromedriver as uc
+#import undetected_chromedriver as uc
 from adodbapi.apibase import cvtString
 from openpyxl import load_workbook
 from selenium import webdriver
