@@ -20,7 +20,7 @@ def import_fidelity(
 
     return import_fidelity_file(
         db,
-        r"D:\Fidelity.xlsx"
+        r"\\192.168.2.20\Documents\Fidelity.xlsx"
     )
 
 @router.post("/categories")
@@ -30,5 +30,5 @@ def load_categories(
 
     return import_categories(
         db,
-        r"D:\Fidelity.xlsx"
+        r"\\192.168.2.20\Documents\Fidelity.xlsx"
     )

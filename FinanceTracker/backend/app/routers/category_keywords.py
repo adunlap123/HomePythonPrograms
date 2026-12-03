@@ -104,7 +104,7 @@ def refresh_categories(
 
     result = import_categories(
         db,
-        r"D:\Fidelity.xlsx"
+        r"\\192.168.2.20\Documents\Fidelity.xlsx"
     )
 
     return {
