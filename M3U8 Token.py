@@ -203,6 +203,7 @@ elif groupwatch == "3":
     quick_run("WBTS NBC 10 Boston Pamela Gardner Afternoons", find_url("WBTS"), "a")
     quick_run("WTVJ NBC 6 Florida",find_url("WTVJ"),"a")
     quick_run("WPLG ABC Miami FL",find_url("WPLG"),"a")
+    quick_run("WJAX CBS 47 Florida",find_url("WJAX"),"a")
 
     quick_run("WFLD Fox 32 Chicago", find_url("WFLD"), "a")
     quick_run("WGN 9 Chicago", find_url("WGN 9"), "a")
