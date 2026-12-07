@@ -229,7 +229,7 @@ elif groupwatch == "3":
     quick_run("WAGA Fox-5 Atlanta", find_url("WAGA"), "a")
     quick_run("WGCL-TV CBS46 Atlanta", find_url("WGCL"), "a")
     quick_run("WTXF Fox29 Philadelphia", find_url("WTXF"), "a")
-    quick_run("Dr Who", find_url("Pluto Doctor Who"), "a")
+    quick_run("Dr Who", find_url("Tubi Doctor Who"), "a")
     quick_run("Canal 6 Mexico City", find_url("XHTDMX-TDT"), "a")
     # Launch VLC
     subprocess.Popen([vlc_path, media_path])
