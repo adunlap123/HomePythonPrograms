@@ -218,7 +218,7 @@ elif groupwatch == "3":
     quick_run("KVVU Las Vegas", find_url("KVVU"), "a")
     quick_run("KPLC LA Mornings", find_url("KPLC"), "a")
     quick_run("KESQ 3 California", find_url("KESQ"), "a")
-
+    quick_run("KUTV Utah Jamie McGriff", find_url("KUTV"), "a")
     quick_run("WOIO Cleveland 19",find_url("WOIO"),"a")
     quick_run("WVUE Fox 8",find_url("WVUE"),"a")
     quick_run("KMOV CBS 4 ST Louis",find_url("KMOV"),"a")
