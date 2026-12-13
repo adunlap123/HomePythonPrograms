@@ -190,7 +190,6 @@ elif groupwatch == "2":
     get_token("WAVY-TV Norfolk VA","https://www.wavy.com/video-center/live-stream/","rendition.m3u8?track=",15,"w")
     get_token("KRON 4","https://www.kron4.com/watch-kron4-news-online/","rendition.m3u8?track=",20,"w")
     get_token("WTNH Afternoons","https://www.wtnh.com/watch-live/","rendition.m3u8?track=video",15,"w")
-    get_token("Queen City N Carolina", "https://www.qcnews.com/queen-city-news-originals/", "rendition.m3u8?track=video", 15, "w")
     #get_token("Wood TV 8","https://www.woodtv.com/live-streaming-video/","rendition.m3u8?track=video",15,"w")
 
 elif groupwatch == "3":

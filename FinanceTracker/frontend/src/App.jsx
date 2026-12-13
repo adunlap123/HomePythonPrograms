@@ -17,6 +17,7 @@ import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Typography from "@mui/material/Typography";
+import Tooltip from "@mui/material/Tooltip";
 
 const filterStyle = {
     width: 250,
@@ -63,7 +64,14 @@ function App() {
         useState(false);
     const [duplicateCount, setDuplicateCount] =
         useState(1);
-
+    const [importStartDate, setImportStartDate] =
+        useState(() => {
+            const date = new Date();
+            date.setDate(date.getDate() - 7);
+            return date
+                .toISOString()
+                .split("T")[0];
+        });
     useEffect(() => {
         loadTransactions();
         loadDashboard();
@@ -150,7 +158,14 @@ function App() {
         try {
             const response =
                 await api.post(
-                    "/imports/fidelity"
+                    "/imports/fidelity",
+                    null,
+                    {
+                        params: {
+                            import_start_date:
+                                importStartDate
+                        }
+                    }
                 );
             alert(
                 `Import Complete\n\n` +
@@ -499,6 +514,34 @@ function App() {
             <h1>
                 Finance Tracker
             </h1>
+            <Tooltip
+                title="Transactions will not be imported prior to this date"
+            >
+                <TextField
+                    type="date"
+                    label="Import Start Date"
+                    InputLabelProps={{
+                        shrink: true
+                    }}
+                    value={importStartDate}
+                    onChange={(e) =>
+                        setImportStartDate(e.target.value)
+                    }
+                    sx={{
+                        width: 160,
+                        ml: 2,
+                        "& .MuiInputLabel-root": {
+                            color: "white"
+                        },
+                        "& .MuiInputBase-input": {
+                            color: "white"
+                        },
+                        "& .MuiOutlinedInput-notchedOutline": {
+                            borderColor: "white"
+                        }
+                    }}
+                />
+            </Tooltip>
             <Button
                 variant="contained"
                 color="primary"

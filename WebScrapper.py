@@ -12,6 +12,8 @@ from selenium import webdriver
 #from pystealth import PyStealth
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import Select
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.chrome.options import Options
 from webdriver_manager.chrome import ChromeDriverManager
@@ -133,6 +135,62 @@ def elementselector(Webpage, XpathFilter,  SrchCriteria, SrchAttrib):
     #class will search for a particular class name
     #Xpath can be //button, //* all elements, //a[@href] for all h references
 
+def dropdownselectorbyID(drv,IDname, selecttext):
+    # 1. Open the dropdown
+    mds_select = WebDriverWait(drv, 10).until(
+        EC.presence_of_element_located((By.ID, IDname))
+    )
+    trigger = mds_select.shadow_root.find_element(By.CSS_SELECTOR,
+                                                  "button, input, [role='combobox'], .mds-select__input")
+    trigger.click()
+    time.sleep(0.8)  # Wait for animation/portal to open
+
+    # 2. Recursively search all Shadow DOMs for "Year to date" and trigger full mouse events
+    js_select_ytd = """
+    function findAndClick(root, targetText) {
+        let foundTexts = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let node = walker.currentNode;
+
+        while (node) {
+            // If this node has its own shadowRoot, search inside it first
+            if (node.shadowRoot) {
+                const res = findAndClick(node.shadowRoot, targetText);
+                foundTexts = foundTexts.concat(res.foundTexts);
+                if (res.clicked) return { clicked: true, foundTexts };
+            }
+
+            // Check leaf elements or option containers matching the target text
+            const text = (node.textContent || "").trim();
+            if (text && node.children.length === 0) {
+                foundTexts.push(text);
+                if (text.toLowerCase() === targetText.toLowerCase()) {
+                    // Walk up to the clickable option/button wrapper if needed
+                    const clickable = node.closest('[role="option"], mds-select-option, button, li') || node;
+                    ['mousedown', 'mouseup', 'click'].forEach(evtType => {
+                        clickable.dispatchEvent(new MouseEvent(evtType, {
+                            bubbles: true,
+                            cancelable: true,
+                            composed: true,
+                            view: window
+                        }));
+                    });
+                    return { clicked: true, foundTexts };
+                }
+            }
+            node = walker.nextNode();
+        }
+        return { clicked: false, foundTexts };
+    }
+
+    return findAndClick(document, arguments[0]);
+    """
+    result = drv.execute_script(js_select_ytd, selecttext)
+    print("Clicked:", result["clicked"])
+    print("Visible texts found:", [t for t in result["foundTexts"] if len(t) < 40])
+
+
+
 def deleteandrecreate(filename,sheetname):
     wb=load_workbook(filename)
     ws= wb[sheetname]
@@ -243,12 +301,8 @@ def chase(webpage,driver):
     driver.switch_to.window(driver.window_handles[0])
     time.sleep(6)
     # Trigger dropdown bar and the click on selection
-    select = driver.find_element("id", "transactionTypeOptions")
-    select.click()
-    time.sleep(2)
-    select = driver.find_element("id", "item-0-YEAR_TO_DATE")
-    select.click()
-    mylnk = driver.find_element("id", "slideIn-accountSummaryAction-requestCardPayment")
+    dropdownselectorbyID(driver, "ACTIVITY-header-selector-label", "All transactions")
+    mylnk = driver.find_element("id", "payCard-button")
     copynpaste(mylnk,'ChaseCredit')
 
     # get Chase Sapphire Card Data
@@ -258,12 +312,8 @@ def chase(webpage,driver):
     driver.switch_to.window(driver.window_handles[0])
     time.sleep(6)
     # Trigger dropdown bar and the click on selection
-    select = driver.find_element("id", "transactionTypeOptions")
-    select.click()
-    time.sleep(2)
-    select = driver.find_element("id", "item-0-YEAR_TO_DATE")
-    select.click()
-    mylnk = driver.find_element("id", "slideIn-accountSummaryAction-requestCardPayment")
+    dropdownselectorbyID(driver, "ACTIVITY-header-selector-label", "All transactions")
+    mylnk = driver.find_element("id", "payCard-button")
     copynpaste(mylnk,'ChaseSapphire')
 def chaseCotina(webpage,driver):
     # Open chosen webpage
@@ -296,12 +346,8 @@ def chaseCotina(webpage,driver):
     driver.switch_to.window(driver.window_handles[0])
     time.sleep(6)
     # Trigger dropdown bar and the click on selection
-    select = driver.find_element("id", "transactionTypeOptions")
-    select.click()
-    time.sleep(2)
-    select = driver.find_element("id", "item-0-YEAR_TO_DATE")
-    select.click()
-    mylnk = driver.find_element("id", "slideIn-accountSummaryAction-requestCardPayment")
+    dropdownselectorbyID(driver, "ACTIVITY-header-selector-label", "All transactions")
+    mylnk = driver.find_element("id", "payCard-button")
     copynpaste(mylnk,'ChaseCot')
 
 def OldNational(webpage,driver):

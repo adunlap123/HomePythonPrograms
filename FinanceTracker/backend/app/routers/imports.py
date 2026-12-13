@@ -6,6 +6,7 @@ from app.services.import_service import (
     import_fidelity_file,
     import_categories
 )
+from datetime import date
 
 router = APIRouter(
     prefix="/imports",
@@ -15,13 +16,16 @@ router = APIRouter(
 
 @router.post("/fidelity")
 def import_fidelity(
+        import_start_date: date,
         db: Session = Depends(get_db)
 ):
 
-    return import_fidelity_file(
+    result = import_fidelity_file(
         db,
-        r"\\192.168.2.20\Documents\Fidelity.xlsx"
+        r"\\192.168.2.20\Documents\Fidelity.xlsx",
+        import_start_date
     )
+    return result
 
 @router.post("/categories")
 def load_categories(

@@ -144,7 +144,8 @@ def transaction_exists(
 
 def import_hsa_sheet(
         db,
-        worksheet
+        worksheet,
+        import_start_date
 ):
 
     inserted = 0
@@ -236,10 +237,9 @@ def import_hsa_sheet(
                 date_value,
                 datetime
         ):
-            date_value = (
-                date_value.date()
-            )
-
+            date_value = (date_value.date())
+        if date_value < import_start_date:
+            continue
         description = (
             str(description)
             .strip()
@@ -288,7 +288,8 @@ def import_hsa_sheet(
 
 def import_fidelity_file(
         db: Session,
-        file_path: str
+        file_path: str,
+        import_start_date
 ):
 
     workbook = load_workbook(
@@ -309,7 +310,8 @@ def import_fidelity_file(
             hsa_inserted, hsa_duplicates = (
                 import_hsa_sheet(
                     db,
-                    worksheet
+                    worksheet,
+                    import_start_date
                 )
             )
 
@@ -428,7 +430,8 @@ def import_fidelity_file(
                     date_value = (
                         date_value.date()
                     )
-
+                if date_value < import_start_date:
+                    continue
                 description = (
                     str(description).strip()
                 )
