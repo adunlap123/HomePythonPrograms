@@ -2,11 +2,18 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from database import get_db
 from datetime import date
+from datetime import datetime
 from app.models.transaction import Transaction
 from app.schemas.transaction import (
     TransactionCreate,
     TransactionResponse
 )
+import csv
+from io import StringIO
+from fastapi import UploadFile
+from fastapi import File
+from fastapi import Depends
+
 
 router = APIRouter(
     prefix="/transactions",
@@ -172,4 +179,105 @@ def duplicate_transaction(
     db.commit()
     return {
         "duplicated": inserted
+    }
+
+@router.post("/import-csv")
+async def import_transactions_csv(
+        file: UploadFile = File(...),
+        db: Session = Depends(get_db)
+):
+
+    contents = await file.read()
+
+    csv_text = contents.decode(
+        "utf-8"
+    )
+
+    reader = csv.DictReader(
+        StringIO(csv_text)
+    )
+
+    inserted = 0
+    duplicates = 0
+
+    for row in reader:
+
+        transaction_date = datetime.strptime(
+            row["Transaction Date"],
+            "%Y-%m-%d"
+        ).date()
+
+        imported_date = datetime.strptime(
+            row["Imported Date"],
+            "%Y-%m-%d"
+        ).date()
+
+        account_name = row["Account"]
+
+        description = row["Description"]
+
+        amount = float(
+            row["Amount"]
+        )
+
+        category = (
+            row["Category"]
+            if row["Category"]
+            else None
+        )
+
+        notes = (
+            row["Notes"]
+            if row["Notes"]
+            else None
+        )
+
+        existing = (
+            db.query(Transaction)
+            .filter(
+                Transaction.account_name == account_name,
+                Transaction.transaction_date == transaction_date,
+                Transaction.description == description,
+                Transaction.amount == amount
+            )
+            .first()
+        )
+
+        if existing:
+            duplicates += 1
+
+            continue
+
+        transaction = Transaction(
+            transaction_date=
+                transaction_date,
+
+            imported_date=
+                imported_date,
+
+            account_name=
+                account_name,
+
+            description=
+                description,
+
+            amount=
+                amount,
+
+            category=
+                category,
+
+            notes=
+                notes
+        )
+
+        db.add(transaction)
+
+        inserted += 1
+
+    db.commit()
+
+    return {
+        "inserted": inserted,
+        "duplicates": duplicates
     }

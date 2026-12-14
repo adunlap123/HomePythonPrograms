@@ -1,4 +1,5 @@
 from main import app
+
 import threading
 import time
 import webbrowser

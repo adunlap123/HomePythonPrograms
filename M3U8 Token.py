@@ -202,6 +202,7 @@ elif groupwatch == "3":
     quick_run("WBTS NBC 10 Boston Pamela Gardner Afternoons", find_url("WBTS"), "a")
     quick_run("WTVJ NBC 6 Florida",find_url("WTVJ"),"a")
     quick_run("WPLG ABC Miami FL",find_url("WPLG"),"a")
+    quick_run("WESH Orlando FL", find_url("WESH"), "a")
     quick_run("WJAX CBS 47 Florida",find_url("WJAX"),"a")
 
     quick_run("WFLD Fox 32 Chicago", find_url("WFLD"), "a")
@@ -223,7 +224,10 @@ elif groupwatch == "3":
     quick_run("KMOV CBS 4 ST Louis",find_url("KMOV"),"a")
     quick_run("WHNS Fox 8 Carolina", find_url("WHNS"), "a")
     quick_run("KWWL NBC Iowa Morea Turner Weekends", find_url("KWWL"), "a")
+
     quick_run("WUSA 9 Washington DC", find_url("WUSA"), "a")
+    quick_run("WRC-TV NBC 4 Washington DC", find_url("WRC-TV"), "a")
+
     quick_run("KTVK AZ Family", find_url("KTVK"), "a")
     quick_run("WAGA Fox-5 Atlanta", find_url("WAGA"), "a")
     quick_run("WGCL-TV CBS46 Atlanta", find_url("WGCL"), "a")

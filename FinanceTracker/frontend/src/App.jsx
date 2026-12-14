@@ -18,6 +18,9 @@ import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
 import Typography from "@mui/material/Typography";
 import Tooltip from "@mui/material/Tooltip";
+import IconButton from "@mui/material/IconButton";
+import UploadIcon from "@mui/icons-material/Upload";
+import DownloadIcon from "@mui/icons-material/Download";
 
 const filterStyle = {
     width: 250,
@@ -206,7 +209,59 @@ function App() {
             alert("Failed to clear transactions.");
         }
     }
+    async function handleCsvImport(
+        event
+    ) {
 
+        const file =
+            event.target.files[0];
+
+        if (!file) {
+            return;
+        }
+
+        const formData =
+            new FormData();
+
+        formData.append(
+            "file",
+            file
+        );
+
+        try {
+
+            const response =
+                await api.post(
+                    "/transactions/import-csv",
+                    formData,
+                    {
+                        headers: {
+                            "Content-Type":
+                                "multipart/form-data"
+                        }
+                    }
+                );
+
+            alert(
+                `Import Complete\n\n` +
+                `Inserted: ${response.data.inserted}\n` +
+                `Duplicates: ${response.data.duplicates}`
+            );
+
+            loadTransactions();
+
+            loadDashboard();
+
+        }
+        catch (error) {
+
+            console.error(error);
+
+            alert(
+                "CSV import failed."
+            );
+        }
+    }
     const accounts = useMemo(() => {
         return [
             ...new Set(
@@ -512,7 +567,7 @@ function App() {
     return (
         <Box sx={{ p: 2 }}>
             <h1>
-                Finance Tracker
+                Finance Tracker v1.0
             </h1>
             <Tooltip
                 title="Transactions will not be imported prior to this date"
@@ -570,13 +625,42 @@ function App() {
             >
                 Clear Transactions
             </Button>
-            <Button
-                variant="contained"
-                color="info"
-                onClick={exportTransactions}
+
+
+            <Tooltip
+                title={
+                    `Download ${
+                        filteredTransactions.length
+                    } transactions as CSV`
+                }>
+                <IconButton
+                    color="primary"
+                    onClick={exportTransactions}
+                >
+                    <DownloadIcon />
+                </IconButton>
+            </Tooltip>
+            <Tooltip
+                title="Import transactions from CSV"
             >
-                Export CSV
-            </Button>
+                <IconButton
+                    color="primary"
+                    component="label"
+                    htmlFor="transaction-import"
+                >
+                    <UploadIcon />
+                </IconButton>
+            </Tooltip>
+
+            <input
+                type="file"
+                accept=".csv"
+                id="transaction-import"
+                style={{ display: "none" }}
+                onChange={handleCsvImport}
+            />
+
+
             <TextField
                 label="Search Description"
                 value={searchText}

@@ -1,3 +1,5 @@
+import os
+import sys
 from fastapi import FastAPI
 from sqlalchemy import func
 from database import Base
@@ -20,17 +22,35 @@ from app.routers.budget_report import router as budget_report_router
 
 Base.metadata.create_all(bind=engine)
 
+if getattr(sys, "frozen", False):
+
+    BASE_DIR = sys._MEIPASS
+
+else:
+
+    BASE_DIR = os.path.dirname(
+        os.path.abspath(__file__)
+    )
+
+STATIC_DIR = os.path.join(
+    BASE_DIR,
+    "static"
+)
+
+
 app = FastAPI(
     title="Finance Tracker API"
 )
 app.mount(
     "/assets",
     StaticFiles(
-        directory="static/assets"
+        directory=os.path.join(
+            STATIC_DIR,
+            "assets"
+        )
     ),
     name="assets"
 )
-
 app.include_router(imports_router)
 app.include_router(transactions_router)
 app.include_router(categories_router)
@@ -50,12 +70,13 @@ app.add_middleware(
 #
 @app.get("/")
 def home():
+
     return FileResponse(
-        "static/index.html"
+        os.path.join(
+            STATIC_DIR,
+            "index.html"
+        )
     )
-
-
-
 
 
 
