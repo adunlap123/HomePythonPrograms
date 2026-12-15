@@ -67,6 +67,159 @@ function App() {
         useState(false);
     const [duplicateCount, setDuplicateCount] =
         useState(1);
+    const currencyColumn = (
+        field,
+        headerName
+    ) => ({
+        field,
+        headerName,
+        width: 130,
+        renderCell: (params) =>
+            Number(
+                params.value ?? 0
+            ).toLocaleString(
+                "en-US",
+                {
+                    style: "currency",
+                    currency: "USD"
+                }
+            )
+    });
+
+    const remainingColumn = (
+        field,
+        headerName
+    ) => ({
+        field,
+        headerName,
+        width: 130,
+        renderCell: (params) => (
+            <span
+                style={{
+                    color:
+                        params.value < 0
+                            ? "#f44336"
+                            : "#4caf50",
+                    fontWeight: "bold"
+                }}
+            >
+                {
+                    Number(
+                        params.value ?? 0
+                    ).toLocaleString(
+                        "en-US",
+                        {
+                            style: "currency",
+                            currency: "USD"
+                        }
+                    )
+                }
+            </span>
+        )
+    });
+
+    const percentColumn = (
+        field,
+        headerName
+    ) => ({
+        field,
+        headerName,
+        width: 120,
+        renderCell: (params) => {
+            const value =
+                Number(
+                    params.value ?? 0
+                );
+            let color = "#4caf50";
+            if (value >= 100) {
+                color = "#f44336";
+            }
+            else if (value >= 80) {
+                color = "#ff9800";
+            }
+            return (
+                <span
+                    style={{
+                        color,
+                        fontWeight: "bold"
+                    }}
+                >
+                    {value.toFixed(1)}%
+                </span>
+            );
+        }
+    });
+
+
+    const monthlyColumns = [
+
+        {
+            field: "category",
+            headerName: "Category",
+            width: 200
+        },
+
+        currencyColumn(
+            "budget",
+            "Budget"
+        ),
+
+        currencyColumn(
+            "added",
+            "Added"
+        ),
+
+        currencyColumn(
+            "spent",
+            "Spent"
+        ),
+
+        remainingColumn(
+            "remaining",
+            "Left"
+        ),
+
+        percentColumn(
+            "percent_used",
+            "% Used"
+        )
+
+    ];
+    const yearlyColumns = [
+        {
+            field: "category",
+            headerName: "Category",
+            width: 200
+        },
+        currencyColumn(
+            "yearly_budget",
+            "Budget"
+        ),
+        currencyColumn(
+            "yearly_added",
+            "Added"
+        ),
+        currencyColumn(
+            "yearly_spent",
+            "Spent"
+        ),
+        remainingColumn(
+            "yearly_remaining",
+            "Left"
+        ),
+        percentColumn(
+            "yearly_percent",
+            "% Used"
+        )
+    ];
+    const [budgetView,
+        setBudgetView] =
+        useState("monthly");
+    const budgetColumns =
+        budgetView === "monthly"
+        ? monthlyColumns
+        : yearlyColumns;
+
     const [importStartDate, setImportStartDate] =
         useState(() => {
             const date = new Date();
@@ -870,6 +1023,43 @@ function App() {
                 </CardContent>
             </Card>
 
+
+            <FormControl
+                sx={{
+
+                    ...filterStyle,
+                    width: 130,
+                    mb: 2
+                }}
+            >
+                <InputLabel>
+                    Budget View
+                </InputLabel>
+
+                <Select
+                    value={budgetView}
+                    label="Budget View"
+                    onChange={(e) =>
+                        setBudgetView(
+                            e.target.value
+                        )
+                    }
+                >
+                    <MenuItem
+                        value="monthly"
+                    >
+                        Monthly
+                    </MenuItem>
+
+                    <MenuItem
+                        value="yearly"
+                    >
+                        Yearly
+                    </MenuItem>
+
+                </Select>
+            </FormControl>
+
             <Button
                 variant="contained"
                 color="info"
@@ -906,116 +1096,7 @@ function App() {
                                     })
                                 )
                             }
-                            columns={[
-                                {
-                                    field: "category",
-                                    headerName: "Category",
-                                    width: 200
-                                },
-                                {
-                                    field: "budget",
-                                    headerName: "Budget",
-                                    width: 150,
-                                    renderCell: (params) =>
-                                        Number(
-                                            params.value ?? 0
-                                        ).toLocaleString(
-                                            "en-US",
-                                            {
-                                                style: "currency",
-                                                currency: "USD"
-                                            }
-                                        )
-                                },
-                                {
-                                    field: "added",
-                                    headerName: "Added",
-                                    width: 150,
-                                    renderCell: (params) =>
-                                        Number(
-                                            params.value ?? 0
-                                        ).toLocaleString(
-                                            "en-US",
-                                            {
-                                                style: "currency",
-                                                currency: "USD"
-                                            }
-                                        )
-                                },
-                                {
-                                    field: "spent",
-                                    headerName: "Spent",
-                                    width: 150,
-                                    renderCell: (params) =>
-                                        Number(
-                                            params.value ?? 0
-                                        ).toLocaleString(
-                                            "en-US",
-                                            {
-                                                style: "currency",
-                                                currency: "USD"
-                                            }
-                                        )
-                                },
-                                {
-                                    field: "remaining",
-                                    headerName: "Left",
-                                    width: 150,
-                                    renderCell: (params) => (
-                                        <span
-                                            style={{
-                                                color:
-                                                    params.value < 0
-                                                        ? "red"
-                                                        : "green",
-                                                fontWeight:
-                                                    "bold"
-                                            }}
-                                        >
-                                            {
-                                                Number(
-                                                    params.value
-                                                ).toLocaleString(
-                                                    "en-US",
-                                                    {
-                                                        style:
-                                                            "currency",
-                                                        currency:
-                                                            "USD"
-                                                    }
-                                                )
-                                            }
-                                        </span>
-
-                                    )
-                                },
-
-                                {
-                                    field: "percent_used",
-                                    headerName: "% Used",
-                                    width: 120,
-                                    renderCell: (params) => {
-                                        const value =
-                                            Number(params.value);
-
-                                        let color = "#4caf50";
-
-                                        if (value >= 100) {color = "#f44336";}
-                                        else if (value >= 80) {color = "#ff9800";}
-                                        return (
-                                            <span
-                                                style={{
-                                                    color,
-                                                    fontWeight: "bold"
-                                                }}
-                                            >
-                                                {value.toFixed(1)}%
-                                            </span>
-                                        );
-                                    }
-                                }
-
-                            ]}
+                            columns={budgetColumns}
                             autoHeight
                             hideFooter
 
