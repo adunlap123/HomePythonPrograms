@@ -49,6 +49,16 @@ def budget_report(
             .all()
         )
 
+        added = sum(
+            t.amount
+            for t in transactions
+            if t.amount > 0
+        )
+
+        available = (
+                category.budget + added
+        )
+
         spent = sum(
             abs(t.amount)
             for t in transactions
@@ -56,23 +66,24 @@ def budget_report(
         )
 
         remaining = (
-            category.budget - spent
+            available - spent
             if category.budget is not None
             else None
         )
 
-        percent_used = 0
         if (
-                category.budget is not None
-                and category.budget > 0
+                available is not None
+                and available > 0
         ):
             percent_used = round(
-                (spent / category.budget) * 100,
+                (spent / available) * 100,
                 1
             )
+
         result.append({
             "category": category.name,
             "budget": category.budget,
+            "added": round(added, 2),
             "spent": round(spent, 2),
             "remaining": (
                 round(remaining, 2)

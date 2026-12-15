@@ -82,21 +82,35 @@ function App() {
         loadBudgetReport();
     }, [selectedMonth, selectedYear]);
 
+    async function refreshAllData() {
+        await loadTransactions();
+        await loadDashboard();
+        await loadBudgetReport();
+    }
+
     async function saveTransaction() {
-        if (selectedRow.id) {
+        const transactionToSave = {
+            ...selectedRow,
+            amount: Number(selectedRow.amount)
+        };
+        if (isNaN(transactionToSave.amount)) {
+            alert("Please enter a valid amount.");
+            return;
+        }
+        if (transactionToSave.id) {
             await api.put(
-                `/transactions/${selectedRow.id}`,
-                selectedRow
+                `/transactions/${transactionToSave.id}`,
+                transactionToSave
             );
-        } else {
+        }
+        else {
             await api.post(
                 "/transactions/",
-                selectedRow
+                transactionToSave
             );
         }
         setEditOpen(false);
-        loadTransactions();
-        loadDashboard();
+        refreshAllData();
     }
 
     async function loadDashboard() {
@@ -147,8 +161,7 @@ function App() {
                 `/transactions/${selectedRow.id}`
             );
             setEditOpen(false);
-            loadTransactions();
-            loadDashboard();
+            refreshAllData();
         }
         catch (error) {
             console.error(error);
@@ -175,8 +188,7 @@ function App() {
                 `Inserted: ${response.data.inserted}\n` +
                 `Duplicates: ${response.data.duplicates}`
             );
-            loadTransactions();
-            loadDashboard();
+            refreshAllData();
         }
         catch (error) {
             console.error(error);
@@ -201,8 +213,7 @@ function App() {
             const response =
                 await api.delete("/transactions/");
             alert(`Deleted ${response.data.deleted_records} transactions.`);
-            loadTransactions();
-            loadDashboard();
+            refreshAllData();
         }
         catch (error) {
             console.error(error);
@@ -248,9 +259,7 @@ function App() {
                 `Duplicates: ${response.data.duplicates}`
             );
 
-            loadTransactions();
-
-            loadDashboard();
+            refreshAllData();
 
         }
         catch (error) {
@@ -302,7 +311,7 @@ function App() {
                 "Categories refreshed successfully.\n\n" +
                 `Imported: ${response.data.imported_categories}`
             );
-            loadCategories();
+            refreshAllData();
         }
         catch (error) {
             console.error(error);
@@ -357,8 +366,7 @@ function App() {
                 } duplicate transaction(s).`
             );
             setEditOpen(false);
-            loadTransactions();
-            loadDashboard();
+            refreshAllData();
         }
         catch (error) {
             console.error(error);
@@ -566,9 +574,19 @@ function App() {
 
     return (
         <Box sx={{ p: 2 }}>
-            <h1>
-                Finance Tracker v1.0
-            </h1>
+            <Typography variant="h4">
+                Finance Tracker
+            </Typography>
+            <Typography
+                variant="caption"
+                sx={{
+                    color: "gray",
+                    display: "block",
+                    mb: 2
+                }}
+            >
+                Version 1.2
+            </Typography>
             <Tooltip
                 title="Transactions will not be imported prior to this date"
             >
@@ -910,6 +928,21 @@ function App() {
                                         )
                                 },
                                 {
+                                    field: "added",
+                                    headerName: "Added",
+                                    width: 150,
+                                    renderCell: (params) =>
+                                        Number(
+                                            params.value ?? 0
+                                        ).toLocaleString(
+                                            "en-US",
+                                            {
+                                                style: "currency",
+                                                currency: "USD"
+                                            }
+                                        )
+                                },
+                                {
                                     field: "spent",
                                     headerName: "Spent",
                                     width: 150,
@@ -1197,17 +1230,14 @@ function App() {
 
                                 <TextField
                                     label="Amount"
-                                    type="number"
+                                    type="text"
                                     fullWidth
                                     margin="normal"
                                     value={selectedRow.amount}
                                     onChange={(e) =>
                                         setSelectedRow({
                                             ...selectedRow,
-                                            amount:
-                                                Number(
-                                                    e.target.value
-                                                )
+                                            amount: e.target.value
                                         })
                                     }
                                 />
