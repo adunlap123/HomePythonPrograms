@@ -67,6 +67,24 @@ function App() {
         useState(false);
     const [duplicateCount, setDuplicateCount] =
         useState(1);
+    const [categoryManagerOpen,
+        setCategoryManagerOpen] =
+        useState(false);
+    const [selectedCategory,
+        setSelectedCategory] =
+        useState(null);
+    const [categoryKeywords,
+        setCategoryKeywords] =
+        useState([]);
+    const [selectedKeyword,
+        setSelectedKeyword] =
+        useState(null);
+    const [newKeyword,
+        setNewKeyword] =
+        useState("");
+    const [transactionCount,
+        setTransactionCount] =
+        useState(0);
     const currencyColumn = (
         field,
         headerName
@@ -85,7 +103,6 @@ function App() {
                 }
             )
     });
-
     const remainingColumn = (
         field,
         headerName
@@ -236,6 +253,7 @@ function App() {
     }, [selectedMonth, selectedYear]);
 
     async function refreshAllData() {
+        await loadCategories();
         await loadTransactions();
         await loadDashboard();
         await loadBudgetReport();
@@ -294,11 +312,306 @@ function App() {
     }
     async function loadCategories() {
         const response =
-            await api.get("/categories");
+            await api.get(
+                "/categories"
+            );
+        const sorted =
+            [...response.data]
+                .sort(
+                    (a, b) =>
+                        a.name.localeCompare(
+                            b.name
+                        )
+                );
         setCategoryList(
-            response.data
+            sorted
+        );
+        return sorted;
+    }
+    async function loadKeywords(
+        categoryId
+    ) {
+        try {
+            const response =
+                await api.get(
+                    `/categories/${categoryId}/keywords`
+                );
+            setCategoryKeywords(
+                response.data
+            );
+        }
+        catch (error) {
+            console.error(error);
+            setCategoryKeywords([]);
+        }
+    }
+    async function addKeyword() {
+        const keywordExists =
+            categoryKeywords.some(
+                k =>
+                    k.keyword
+                        .trim()
+                        .toUpperCase()
+                    ===
+                    newKeyword
+                        .trim()
+                        .toUpperCase()
+            );
+        if (keywordExists) {
+            alert("That keyword already exists for this category.");
+            return;
+        }
+        if (
+            !selectedCategory ||
+            !newKeyword.trim()
+        ) {
+            return;
+        }
+        try {
+            await api.post(
+                `/categories/${selectedCategory.id}/keywords`,
+                {
+                    keyword:
+                        newKeyword.trim()
+                }
+            );
+            setNewKeyword("");
+            await loadKeywords(selectedCategory.id);
+        }
+        catch (error) {
+            if (
+                error.response?.data?.detail
+            ) {
+                alert(
+                    error.response.data.detail
+                );
+            }
+            else {
+                alert("Failed to add keyword.");
+            }
+        }
+    }
+    async function deleteKeyword() {
+        if (!selectedKeyword) {
+            alert("Select a keyword first.");
+            return;
+        }
+        try {
+            await api.delete(
+                `/categories/keywords/${selectedKeyword.id}`
+            );
+            await loadKeywords(selectedCategory.id);
+            setSelectedKeyword(null);
+            alert("Keyword deleted.");
+        }
+        catch (error) {
+            console.error(error);
+            alert("Failed to delete keyword.");
+        }
+    }
+    async function saveKeyword() {
+        if (!selectedKeyword) {
+            return;
+        }
+        try {
+            await api.put(
+                `/categories/keywords/${selectedKeyword.id}`,
+                {
+                    keyword:
+                        selectedKeyword.keyword
+                }
+            );
+            await loadKeywords(selectedCategory.id);
+            alert("Keyword updated.");
+        }
+        catch (error) {
+            console.error(error);
+            alert("Failed to update keyword.");
+        }
+    }
+    async function selectCategory(
+        category
+    ) {
+        setSelectedCategory(
+            category
+        );
+        await loadKeywords(
+            category.id
         );
     }
+    function newCategory() {
+        setSelectedCategory({
+            id: null,
+            name: "",
+            budget: 0,
+            notes: ""
+        });
+        setCategoryKeywords([]);
+        setSelectedKeyword(null);
+        setNewKeyword("");
+    }
+    async function saveCategory() {
+        try {
+            if (selectedCategory.id) {
+                await api.put(
+                    `/categories/${selectedCategory.id}`,
+                    {
+                        name: selectedCategory.name,
+                        budget: selectedCategory.budget,
+                        notes: selectedCategory.notes
+                    }
+                );
+            }
+            else {
+                const response = await api.post(
+                    "/categories",
+                    {
+                        name: selectedCategory.name,
+                        budget: selectedCategory.budget,
+                        notes: selectedCategory.notes
+                    }
+                );
+                const newCategory =
+                    response.data;
+                const categories =
+                    await loadCategories();
+                const created =
+                    categories.find(
+                        c =>
+                            c.id === newCategory.id
+                    );
+                setSelectedCategory(created);
+                setCategoryKeywords([]);
+                setSelectedKeyword(null);
+                setNewKeyword("");
+            }
+            refreshAllData();
+            alert("Category saved.");
+        }
+        catch (error) {
+            console.error(error);
+    console.log(
+        error.response?.data
+    );
+
+    alert(
+        JSON.stringify(
+            error.response?.data
+        )
+    );
+        }
+    }
+    async function deleteCategory() {
+        if (!selectedCategory?.id) {
+            alert("Please select a category.");
+            return;
+        }
+        const confirmed = window.confirm(
+            `Delete category "${selectedCategory.name}"?\n\n` +
+            "All keywords for this category will also be deleted."
+        );
+        if (!confirmed) {
+            return;
+        }
+        try {
+            await api.delete(
+                `/categories/${selectedCategory.id}`
+            );
+            refreshAllData();
+            setSelectedCategory(null);
+            setCategoryKeywords([]);
+            setSelectedKeyword(null);
+            alert("Category deleted.");
+        }
+        catch (error) {
+            console.error(error);
+            console.log(
+                error.response?.data
+            );
+
+            alert(
+                JSON.stringify(
+                    error.response?.data
+                )
+            );
+
+        }
+    }
+    async function reassignCategory() {
+        if (!selectedCategory) {return;}
+        const confirmed = window.confirm(
+            `Are you sure you want to reassign transactions ` +
+            `for category "${selectedCategory.name}"?\n\n` +
+            `Existing transactions will automatically ` +
+            `get categorized using this category's current keywords.`
+        );
+        if (!confirmed) {
+            return;
+        }
+        try {
+
+            const response = await api.post(
+                `/categories/${selectedCategory.id}/reassign`
+            );
+            await refreshAllData();
+            alert(
+                `${response.data.assigned} transaction(s) ` +
+                `assigned to category ` +
+                `"${selectedCategory.name}".`
+            );
+        }
+        catch (error) {
+            console.error(error);
+            alert("Failed to reassign transactions.");
+        }
+    }
+    async function exportCategories() {
+        try {
+            const response =
+                await api.get(
+                    "/categories/export",
+                    {
+                        responseType: "blob"
+                    }
+                );
+            const url =
+                window.URL.createObjectURL(
+                    new Blob(
+                        [response.data]
+                    )
+                );
+            const link =
+                document.createElement("a");
+            link.href = url;
+            link.download =
+                "FinanceTrackerCategories.csv";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        }
+        catch (error) {
+            console.error(error);
+            alert(
+                "Failed to export categories."
+            );
+        }
+    }
+    async function loadTransactionCount(
+        categoryId
+    ) {
+        try {
+            const response =
+                await api.get(
+                    `/categories/${categoryId}/transaction-count`
+                );
+            setTransactionCount(response.data.count);
+        }
+        catch (error) {
+            console.error(error);
+            setTransactionCount(0);
+        }
+    }
+
     async function deleteTransaction() {
         if (!selectedRow) {
             return;
@@ -446,33 +759,7 @@ function App() {
         }
         await importTransactions();
     }
-    async function refreshCategories() {
-        const confirmed =
-            window.confirm(
-                "Are you sure you want to refresh Categories?\n\n" +
-                "This will delete and reload all categories and keywords."
-            );
-        if (!confirmed) {
-            return;
-        }
-        try {
-            const response =
-                await api.post(
-                    "/category-keywords/refresh"
-                );
-            alert(
-                "Categories refreshed successfully.\n\n" +
-                `Imported: ${response.data.imported_categories}`
-            );
-            refreshAllData();
-        }
-        catch (error) {
-            console.error(error);
-            alert(
-                "Category refresh failed."
-            );
-        }
-    }
+
     async function loadBudgetReport() {
         const response =
             await api.get(
@@ -738,7 +1025,7 @@ function App() {
                     mb: 2
                 }}
             >
-                Version 1.2
+                Version 1.3
             </Typography>
             <Tooltip
                 title="Transactions will not be imported prior to this date"
@@ -778,10 +1065,13 @@ function App() {
             <Button
                 variant="contained"
                 color="secondary"
-                onClick={refreshCategories}
-                >
-                Refresh Categories
+                onClick={() => {
+                    setCategoryManagerOpen(true);
+                }}
+            >
+                Manage Categories
             </Button>
+
             <Button
                 variant="contained"
                 color="success"
@@ -1408,6 +1698,409 @@ function App() {
                     </DialogActions>
 
                 </Dialog>
+                    <Dialog
+                        open={categoryManagerOpen}
+                        onClose={() =>
+                            setCategoryManagerOpen(false)
+                        }
+                        maxWidth="xl"
+                        fullWidth
+                    >
+                    <DialogTitle
+                        sx={{borderBottom: "1px solid #444"}}
+                    >
+                        <Typography
+                            variant="h4"
+                            sx={{
+                                fontWeight: "bold",
+                                color: "black"
+                            }}
+                        >
+                            Manage Categories
+                        </Typography>
+                        <Typography
+                            variant="body2"
+                            sx={{
+                                mt: 1,
+                                color: "text.secondary"
+                            }}
+                        >
+                            {categoryList.length} Categories
+                            {selectedCategory &&
+                                ` • ${categoryKeywords.length} Keywords in ${selectedCategory.name}`
+                            }
+                        </Typography>
+                    </DialogTitle>
+                    <DialogContent>
+                        <Box
+                            sx={{
+                                display: "flex",
+                                gap: 2,
+                                width: "100%",
+                                minHeight: 500
+                            }}
+                        >
+                            <Box
+                                sx={{width: "40%"}}
+                            >
+                                <Button
+                                    variant="contained"
+                                    color="success"
+                                    sx={{ mb: 2 }}
+                                    onClick={newCategory}
+                                >
+                                    New Category
+                                </Button>
+                                <Tooltip
+                                    title="Export Categories to CSV"
+                                >
+                                    <IconButton
+                                        color="primary"
+                                        onClick={
+                                            exportCategories
+                                        }
+                                    >
+                                        <DownloadIcon />
+                                    </IconButton>
+                                </Tooltip>
+                                <DataGrid
+                                    rows={categoryList}
+                                    columns={[
+                                        {
+                                            field: "name",
+                                            headerName: "Category",
+                                            width: 200
+                                        },
+                                        {
+                                            field: "budget",
+                                            headerName: "Budget",
+                                            width: 75
+                                        },
+
+                                        {
+                                            field: "notes",
+                                            headerName: "Notes",
+
+                                            flex: 2,
+                                            renderCell: (params) => {
+                                                const note =
+                                                    params.value || "";
+                                                const preview =
+                                                    note.length > 40
+                                                        ? `${note.substring(0, 40)}...`
+                                                        : note;
+                                                return (
+                                                    <Tooltip
+                                                        title={note}
+                                                    >
+                                                        <span>
+                                                            {preview}
+                                                        </span>
+                                                    </Tooltip>
+                                                );
+                                            }
+                                        }
+
+                                    ]}
+                                    hideFooter
+                                    getRowClassName={(params) =>
+                                    params.indexRelativeToCurrentPage % 2 === 0
+                                        ? "even-row"
+                                        : "odd-row"
+                                    }
+                                    sx={{
+                                        "& .even-row": {
+                                            backgroundColor: "#f5f5f5"
+                                        },
+
+                                        "& .odd-row": {
+                                            backgroundColor: "#ffffff"
+                                        },
+
+                                        "& .MuiDataGrid-row:hover": {
+                                            backgroundColor: "#dbeafe !important"
+                                        }
+                                    }}
+                                    onRowClick={async (params) => {
+                                        setSelectedCategory(
+                                            params.row
+                                        );
+                                        await loadKeywords(
+                                            params.row.id
+                                        );
+                                        await loadTransactionCount(
+                                            params.row.id
+                                        );
+                                    }}
+                                />
+                            </Box>
+                            {selectedCategory && (
+                                <Box
+                                    sx={{
+                                        flex: 1,
+                                        p: 2,
+                                        border: "1px solid #444",
+                                        overflowY: "auto"
+                                    }}
+                                >
+                                    <Typography
+                                        variant="h6"
+                                        sx={{ mb: 2 }}
+                                    >
+                                        Edit Category
+                                    </Typography>
+                                    <TextField
+                                        label="Category Name"
+                                        fullWidth
+                                        margin="normal"
+                                        value={
+                                            selectedCategory.name || ""
+                                        }
+                                        onChange={(e) =>
+                                            setSelectedCategory({
+                                                ...selectedCategory,
+                                                name: e.target.value
+                                            })
+                                        }
+                                    />
+                                    <Box
+                                        sx={{
+                                            display: "flex",
+                                            gap: 2,
+                                            mt: 1
+                                        }}
+                                    >
+                                        <TextField
+                                            label="Monthly Budget"
+                                            type="number"
+                                            value={
+                                                selectedCategory.budget || 0
+                                            }
+                                            onChange={(e) =>
+                                                setSelectedCategory({
+                                                    ...selectedCategory,
+                                                    budget: Number(
+                                                        e.target.value
+                                                    )
+                                                })
+                                            }
+                                            sx={{width: 180}}
+                                        />
+                                        <TextField
+                                            label="Transactions"
+                                            value={transactionCount}
+                                            InputProps={{readOnly: true}}
+                                            sx={{width: 150}}
+                                        />
+
+                                        <TextField
+                                            label="Keywords"
+                                            value={categoryKeywords.length}
+                                            InputProps={{readOnly: true}}
+                                            sx={{width: 120}}
+                                        />
+                                    </Box>
+                                    <TextField
+                                        label="Category Notes"
+                                        multiline
+                                        rows={4}
+                                        fullWidth
+                                        margin="normal"
+                                        value={
+                                            selectedCategory.notes || ""
+                                        }
+                                        onChange={(e) =>
+                                            setSelectedCategory({
+                                                ...selectedCategory,
+                                                notes:
+                                                    e.target.value
+                                            })
+                                        }
+                                    />
+                                    <Box
+                                        sx={{
+                                            display: "flex",
+                                            gap: 1,
+                                            mt: 2
+                                        }}
+                                    >
+                                        <Tooltip
+                                            title="Save a Category"
+                                        >
+                                            <Button
+                                                variant="contained"
+                                                color="primary"
+                                                onClick={saveCategory}
+                                            >
+                                                Save
+                                            </Button>
+                                        </Tooltip>
+                                        <Tooltip
+                                            title="Delete a Category"
+                                        >
+                                            <Button
+                                                variant="contained"
+                                                color="error"
+                                                onClick={deleteCategory}
+                                            >
+                                                Delete
+                                            </Button>
+                                        </Tooltip>
+                                        <Tooltip
+                                            title="Existing transactions will automatically get categorized using this category's current keywords."
+                                        >
+                                            <Button
+                                                variant="contained"
+                                                color="secondary"
+                                                onClick={reassignCategory}
+                                            >
+                                                Reassign
+                                            </Button>
+                                        </Tooltip>
+
+
+                                    </Box>
+                                    <Typography
+                                        variant="h6"
+                                        sx={{
+                                            mt: 3,
+                                            mb: 1
+                                        }}
+                                    >
+                                        Keywords
+                                    </Typography>
+                                <Box
+                                    sx={{height: 350,
+                                        mb: 3
+                                    }}
+                                >
+                                    <DataGrid
+                                        rows={categoryKeywords}
+                                        columns={[
+                                            {
+                                                field: "keyword",
+                                                headerName: "Keyword",
+                                                flex: 1
+                                            }
+                                        ]}
+                                        hideFooter
+                                        onRowClick={(params) =>
+                                            setSelectedKeyword(
+                                                params.row
+                                            )
+                                        }
+                                        getRowClassName={(params) =>
+                                            params.indexRelativeToCurrentPage % 2 === 0
+                                                ? "even-row"
+                                                : "odd-row"
+                                        }
+                                        sx={{
+                                            "& .even-row": {
+                                                backgroundColor: "#f5f5f5"
+                                            },
+                                            "& .odd-row": {
+                                                backgroundColor: "#ffffff"
+                                            },
+                                            "& .MuiDataGrid-row:hover": {
+                                                backgroundColor: "#dbeafe !important"
+                                            },
+                                            "& .Mui-selected": {
+                                                backgroundColor: "#bbdefb !important"
+                                            }
+                                        }}
+                                    />
+                                    {selectedKeyword && (
+                                        <Box sx={{ mt: 2 }}>
+                                            <Typography
+                                                variant="subtitle1"
+                                                sx={{ mb: 1 }}
+                                            >
+                                                Edit Keyword
+                                            </Typography>
+                                            <TextField
+                                                fullWidth
+                                                value={selectedKeyword.keyword || ""}
+                                                onChange={(e) =>
+                                                    setSelectedKeyword({
+                                                        ...selectedKeyword,
+                                                        keyword: e.target.value
+                                                    })
+                                                }
+                                            />
+                                            <Box
+                                                sx={{
+                                                    display: "flex",
+                                                    gap: 1,
+                                                    mt: 2,
+                                                    mb: 3
+                                                }}
+                                            >
+                                                <Button
+                                                    variant="contained"
+                                                    onClick={saveKeyword}
+                                                >
+                                                    Save
+                                                </Button>
+                                                <Button
+                                                    variant="contained"
+                                                    color="error"
+                                                    onClick={deleteKeyword}
+                                                >
+                                                    Delete
+                                                </Button>
+                                            </Box>
+                                        </Box>
+                                    )}
+                                    <Typography
+                                        variant="subtitle1"
+                                        sx={{
+                                            mt: 2,
+                                            mb: 1
+                                        }}
+                                    >
+                                        New Keyword
+                                    </Typography>
+                                    <Box
+                                        sx={{
+                                            display: "flex",
+                                            gap: 1
+                                        }}
+                                    >
+                                        <TextField
+                                            fullWidth
+                                            value={newKeyword}
+                                            onChange={(e) =>
+                                                setNewKeyword(
+                                                    e.target.value
+                                                )
+                                            }
+                                        />
+                                        <Button
+                                            variant="contained"
+                                            onClick={addKeyword}
+                                        >
+                                            Add
+                                        </Button>
+                                    </Box>
+                                </Box>
+
+
+
+                                </Box>
+                            )}
+                        </Box>
+                    </DialogContent>
+                    <DialogActions>
+                        <Button
+                            onClick={() =>
+                                setCategoryManagerOpen(false)
+                            }
+                        >
+                            Close
+                        </Button>
+                    </DialogActions>
+                </Dialog>
+
             </Box>
 
             <div

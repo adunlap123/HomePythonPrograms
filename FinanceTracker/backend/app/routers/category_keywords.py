@@ -4,7 +4,7 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from database import get_db
-from app.services.import_service import import_categories
+
 from app.models.category import Category
 from app.models.category_keyword import CategoryKeyword
 

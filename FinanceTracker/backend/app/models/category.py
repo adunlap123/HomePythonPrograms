@@ -2,6 +2,7 @@ from sqlalchemy import Column
 from sqlalchemy import Integer
 from sqlalchemy import String
 from sqlalchemy import Float
+from sqlalchemy import Text
 from database import Base
 
 
@@ -25,3 +26,4 @@ class Category(Base):
         nullable=True
     )
 
+    notes = Column(Text)

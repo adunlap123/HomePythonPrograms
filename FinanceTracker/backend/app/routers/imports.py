@@ -4,7 +4,6 @@ from sqlalchemy.orm import Session
 from database import get_db
 from app.services.import_service import (
     import_fidelity_file,
-    import_categories
 )
 from datetime import date
 
@@ -27,12 +26,4 @@ def import_fidelity(
     )
     return result
 
-@router.post("/categories")
-def load_categories(
-        db: Session = Depends(get_db)
-):
 
-    return import_categories(
-        db,
-        r"\\192.168.2.20\Documents\Fidelity.xlsx"
-    )
