@@ -21,6 +21,8 @@ import Tooltip from "@mui/material/Tooltip";
 import IconButton from "@mui/material/IconButton";
 import UploadIcon from "@mui/icons-material/Upload";
 import DownloadIcon from "@mui/icons-material/Download";
+import Slider from "@mui/material/Slider";
+import RestartAltIcon from "@mui/icons-material/RestartAlt";
 
 const filterStyle = {
     width: 250,
@@ -43,6 +45,7 @@ function App() {
     const today = new Date();
     const [selectedMonth, setSelectedMonth] =
         useState(today.getMonth() + 1);
+
     const [selectedYear, setSelectedYear] =
         useState(today.getFullYear());
     const [searchText, setSearchText] =
@@ -59,6 +62,12 @@ function App() {
         useState("");
     const [categoryList, setCategoryList] =
         useState([]);
+    const totalMonthlyBudget = categoryList.reduce(
+        (total, category) =>
+            total + Number(category.budget || 0),
+        0
+    );
+    const totalYearlyBudget = totalMonthlyBudget * 12;
     const [dashboard, setDashboard] =
         useState(null);
     const [budgetReport, setBudgetReport] =
@@ -85,6 +94,54 @@ function App() {
     const [transactionCount,
         setTransactionCount] =
         useState(0);
+    const monthNames = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December"
+    ];
+
+    const availableYears = [
+        ...new Set(
+            transactions
+                .map(t =>
+                    Number(
+                        String(t.transaction_date).slice(0, 4)
+                    )
+                )
+                .filter(year =>
+                    Number.isInteger(year) &&
+                    year >= 1900 &&
+                    year <= 2100
+                )
+        )
+    ].sort((a, b) => a - b);
+    const currentYear = new Date().getFullYear();
+    const minYear = availableYears.length
+        ? Math.min(...availableYears, currentYear)
+        : currentYear;
+    const maxYear = availableYears.length
+        ? Math.max(...availableYears, currentYear)
+        : currentYear;
+    const sortedTransactionDates = useMemo(() => {
+        return [...new Set(
+            transactions
+                .map(t => t.transaction_date)
+                .filter(Boolean)
+        )].sort();
+    }, [transactions]);
+
+    const [dateRange,
+        setDateRange] =
+        useState([0, 0]);
     const currencyColumn = (
         field,
         headerName
@@ -251,6 +308,16 @@ function App() {
         loadCategories();
         loadBudgetReport();
     }, [selectedMonth, selectedYear]);
+    useEffect(() => {
+        if (sortedTransactionDates.length === 0) {
+            setDateRange(null);
+            return;
+        }
+        setDateRange([
+            0,
+            sortedTransactionDates.length - 1
+        ]);
+    }, [sortedTransactionDates]);
 
     async function refreshAllData() {
         await loadCategories();
@@ -258,6 +325,7 @@ function App() {
         await loadDashboard();
         await loadBudgetReport();
     }
+
 
     async function saveTransaction() {
         const transactionToSave = {
@@ -268,22 +336,30 @@ function App() {
             alert("Please enter a valid amount.");
             return;
         }
-        if (transactionToSave.id) {
-            await api.put(
-                `/transactions/${transactionToSave.id}`,
-                transactionToSave
-            );
+        try {
+            if (transactionToSave.id) {
+                await api.put(
+                    `/transactions/${transactionToSave.id}`,
+                    transactionToSave
+                );
+            }
+            else {
+                await api.post(
+                    "/transactions/",
+                    transactionToSave
+                );
+            }
+            await refreshAllData();
+            setEditOpen(false);
         }
-        else {
-            await api.post(
-                "/transactions/",
-                transactionToSave
+        catch (error) {
+            console.error(
+                "Failed to save transaction:",
+                error
             );
+            alert("Failed to save transaction.");
         }
-        setEditOpen(false);
-        refreshAllData();
     }
-
     async function loadDashboard() {
         const response =
             await api.get("/dashboard", {
@@ -485,7 +561,7 @@ function App() {
                 setSelectedKeyword(null);
                 setNewKeyword("");
             }
-            refreshAllData();
+            await refreshAllData();
             alert("Category saved.");
         }
         catch (error) {
@@ -517,7 +593,7 @@ function App() {
             await api.delete(
                 `/categories/${selectedCategory.id}`
             );
-            refreshAllData();
+            await refreshAllData();
             setSelectedCategory(null);
             setCategoryKeywords([]);
             setSelectedKeyword(null);
@@ -627,7 +703,7 @@ function App() {
                 `/transactions/${selectedRow.id}`
             );
             setEditOpen(false);
-            refreshAllData();
+            await refreshAllData();
         }
         catch (error) {
             console.error(error);
@@ -654,6 +730,7 @@ function App() {
                 `Inserted: ${response.data.inserted}\n` +
                 `Duplicates: ${response.data.duplicates}`
             );
+            await refreshAllData();
             refreshAllData();
         }
         catch (error) {
@@ -679,7 +756,7 @@ function App() {
             const response =
                 await api.delete("/transactions/");
             alert(`Deleted ${response.data.deleted_records} transactions.`);
-            refreshAllData();
+            await refreshAllData();
         }
         catch (error) {
             console.error(error);
@@ -724,8 +801,8 @@ function App() {
                 `Inserted: ${response.data.inserted}\n` +
                 `Duplicates: ${response.data.duplicates}`
             );
-
-            refreshAllData();
+            await refreshAllData();
+            rresetFilters();
 
         }
         catch (error) {
@@ -806,7 +883,7 @@ function App() {
                 } duplicate transaction(s).`
             );
             setEditOpen(false);
-            refreshAllData();
+            await refreshAllData();
         }
         catch (error) {
             console.error(error);
@@ -890,7 +967,17 @@ function App() {
         });
         setEditOpen(true);
     }
-
+    function resetFilters() {
+        setAccountFilter("");
+        setCategoryFilter("");
+        setSearchText("");
+        if (sortedTransactionDates.length > 0) {
+            setDateRange([
+                0,
+                Math.max(0, sortedTransactionDates.length - 1)
+            ]);
+        }
+    }
 
     const categories =
         categoryList.map(
@@ -912,10 +999,26 @@ function App() {
                 .includes(
                     searchText.toLowerCase()
                 );
+        const startDate =
+            sortedTransactionDates[
+                (dateRange ?? [0, 0])[0]
+            ];
+        const endDate =
+            sortedTransactionDates[
+                (dateRange ?? [0, 0])[1]
+            ];
+        const dateMatch =
+            !dateRange ||
+            sortedTransactionDates.length === 0 ||
+            (
+                t.transaction_date >= startDate &&
+                t.transaction_date <= endDate
+            );
         return (
             accountMatch &&
             categoryMatch &&
-            searchMatch
+            searchMatch &&
+            dateMatch
         );
     });
 
@@ -1122,70 +1225,98 @@ function App() {
             />
 
 
-            <TextField
-                label="Search Description"
-                value={searchText}
-                onChange={(e) =>
-                    setSearchText(e.target.value)
+<Box
+    sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 5,
+        width: "100%",
+        mb: 3,
+        flexWrap: "wrap"
+    }}
+>
+    {/* MONTH SLIDER */}
+    <Box
+        sx={{
+            width: 200,
+            px: 2
+        }}
+    >
+        <Typography
+            variant="subtitle2"
+            sx={{
+                fontWeight: "bold",
+                mb: 1
+            }}
+        >
+            Month: {monthNames[Number(selectedMonth) - 1]}
+        </Typography>
+        <Slider
+            value={Number(selectedMonth)}
+            onChange={(_, value) =>
+                setSelectedMonth(String(value))
+            }
+            min={1}
+            max={12}
+            step={1}
+            marks={[
+                { value: 1, label: "Jan" },
+                { value: 3, label: "Mar" },
+                { value: 6, label: "Jun" },
+                { value: 9, label: "Sep" },
+                { value: 12, label: "Dec" }
+            ]}
+            valueLabelDisplay="auto"
+            valueLabelFormat={(value) =>
+                monthNames[value - 1]
+            }
+            aria-label="Select month"
+        />
+    </Box>
+    {/* YEAR SLIDER */}
+    <Box
+        sx={{
+            width: 200,
+            px: 2
+        }}
+    >
+        <Typography
+            variant="subtitle2"
+            sx={{
+                fontWeight: "bold",
+                mb: 1
+            }}
+        >
+            Year: {selectedYear}
+        </Typography>
+        <Slider
+            value={Math.min(
+                maxYear,
+                Math.max(minYear, Number(selectedYear) || currentYear)
+            )}
+            onChange={(_, value) =>
+                setSelectedYear(String(value))
+            }
+            min={minYear}
+            max={Math.max(minYear + 1, maxYear)}
+            step={1}
+            marks={[
+                { value: minYear, label: String(minYear) },
+                {
+                    value: Math.max(minYear + 1, maxYear),
+                    label: String(Math.max(minYear + 1, maxYear))
                 }
-                sx={{
-                    width: 400,
-                    mb: 2,
-                    "& .MuiInputLabel-root": {
-                        color: "white"
-                    },
-                    "& .MuiInputBase-input": {
-                        color: "white"
-                    },
-                    "& .MuiOutlinedInput-notchedOutline": {
-                        borderColor: "white"
-                    }
-                }}
-            />
+            ].filter((mark, index, array) =>
+                array.findIndex(m => m.value === mark.value) === index
+            )}
+            valueLabelDisplay="auto"
+            valueLabelFormat={(value) => String(value)}
+            aria-label="Select year"
+        />
+    </Box>
+</Box>
 
-            <FormControl sx={filterStyle}>
-                <InputLabel>
-                    Month
-                </InputLabel>
-                <Select
-                    value={selectedMonth}
-                    label="Month"
-                    onChange={(e) =>
-                        setSelectedMonth(e.target.value)
-                    }
-                >
-                <MenuItem value={1}>January</MenuItem>
-                <MenuItem value={2}>February</MenuItem>
-                <MenuItem value={3}>March</MenuItem>
-                <MenuItem value={4}>April</MenuItem>
-                <MenuItem value={5}>May</MenuItem>
-                <MenuItem value={6}>June</MenuItem>
-                <MenuItem value={7}>July</MenuItem>
-                <MenuItem value={8}>August</MenuItem>
-                <MenuItem value={9}>September</MenuItem>
-                <MenuItem value={10}>October</MenuItem>
-                <MenuItem value={11}>November</MenuItem>
-                <MenuItem value={12}>December</MenuItem>
-            </Select>
-            </FormControl>
 
-            <FormControl sx={filterStyle}>
-                <InputLabel>
-                    Year
-                </InputLabel>
-                <Select
-                    value={selectedYear}
-                    label="Year"
-                    onChange={(e) =>
-                        setSelectedYear(e.target.value)
-                    }
-                >
-                    <MenuItem value={2026}>2026</MenuItem>
-                    <MenuItem value={2027}>2027</MenuItem>
-                    <MenuItem value={2028}>2028</MenuItem>
-                    <MenuItem value={2029}>2029</MenuItem>
-                </Select>
-            </FormControl>
 
             {
                 dashboard && (
@@ -1440,7 +1571,8 @@ function App() {
                     mb: 2
                 }}
             >
-                <FormControl sx={filterStyle}>
+                <FormControl
+                    sx={filterStyle}>
                     <InputLabel>
                         Account
                     </InputLabel>
@@ -1506,6 +1638,77 @@ function App() {
                         }
                     </Select>
                 </FormControl>
+                <TextField
+                    label="Search Description"
+                    value={searchText}
+                    onChange={(e) =>
+                        setSearchText(e.target.value)
+                    }
+                    sx={{
+                        width: 200,
+                        mb: 2,
+                        "& .MuiInputLabel-root": {
+                            color: "white"
+                        },
+                        "& .MuiInputBase-input": {
+                            color: "white"
+                        },
+                        "& .MuiOutlinedInput-notchedOutline": {
+                            borderColor: "white"
+                        }
+                    }}
+                />
+                <Box
+                    sx={{
+                        width: 220,
+                        ml: 2
+                    }}
+                >
+                    <Typography>
+                        Date Range
+                    </Typography>
+                    <Typography
+                        variant="body2"
+                    >
+                        {
+                            sortedTransactionDates[
+                                (dateRange ?? [0, 0])[0]
+                            ]
+                        }
+                        {" - "}
+                        {
+                            sortedTransactionDates[
+                                (dateRange ?? [0, 0])[1]
+                            ]
+                        }
+                    </Typography>
+                    <Slider
+                        value={dateRange ?? [0, 0]}
+                        onChange={(_, value) =>
+                            setDateRange(value)
+                        }
+                        min={0}
+                        max={Math.max(
+                            sortedTransactionDates.length - 1,
+                            1
+                        )}
+                        step={1}
+                        disabled={sortedTransactionDates.length < 2}
+                        valueLabelDisplay="off"
+                    />
+
+
+                </Box>
+                <Tooltip
+                    title="Reset all filters"
+                >
+                    <IconButton
+                        color="primary"
+                        onClick={resetFilters}
+                    >
+                        <RestartAltIcon />
+                    </IconButton>
+                </Tooltip>
 
                 <Dialog
                     open={editOpen}
@@ -1741,7 +1944,9 @@ function App() {
                             }}
                         >
                             <Box
-                                sx={{width: "40%"}}
+                                sx={{width: "60%",
+                                    height: 730,
+                                }}
                             >
                                 <Button
                                     variant="contained"
@@ -1774,9 +1979,32 @@ function App() {
                                         {
                                             field: "budget",
                                             headerName: "Budget",
-                                            width: 75
+                                            width: 100,
+                                            valueFormatter: (value) =>
+                                                Number(value ?? 0).toLocaleString(
+                                                    "en-US",
+                                                    {
+                                                        style: "currency",
+                                                        currency: "USD"
+                                                    }
+                                                )
                                         },
-
+                                        {
+                                            field: "yearlyBudget",
+                                            headerName: "Yearly",
+                                            width: 100,
+                                            type: "number",
+                                            valueGetter: (value, row) =>
+                                                Number(row.budget ?? 0) * 12,
+                                            valueFormatter: (value) =>
+                                                Number(value ?? 0).toLocaleString(
+                                                    "en-US",
+                                                    {
+                                                        style: "currency",
+                                                        currency: "USD"
+                                                    }
+                                                )
+                                        },
                                         {
                                             field: "notes",
                                             headerName: "Notes",
@@ -1802,7 +2030,16 @@ function App() {
                                         }
 
                                     ]}
-                                    hideFooter
+                                    pagination
+                                    initialState={{
+                                        pagination: {
+                                            paginationModel: {
+                                                page: 0,
+                                                pageSize: 10
+                                            }
+                                        }
+                                    }}
+                                    pageSizeOptions={[10, 20, 50, 100]}
                                     getRowClassName={(params) =>
                                     params.indexRelativeToCurrentPage % 2 === 0
                                         ? "even-row"
@@ -2090,8 +2327,57 @@ function App() {
                             )}
                         </Box>
                     </DialogContent>
-                    <DialogActions>
+
+
+                    <DialogActions
+                        sx={{
+                            borderTop: "1px solid #555",
+                            px: 3,
+                            py: 2,
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center"
+                        }}
+                    >
+                        <Box
+                            sx={{
+                                display: "flex",
+                                gap: 4,
+                                alignItems: "center",
+                                flexWrap: "wrap"
+                            }}
+                        >
+                            <Typography
+                                variant="subtitle1"
+                                sx={{ fontWeight: "bold" }}
+                            >
+                                Total Monthly Budget:
+                                {" "}
+                                {totalMonthlyBudget.toLocaleString(
+                                    "en-US",
+                                    {
+                                        style: "currency",
+                                        currency: "USD"
+                                    }
+                                )}
+                            </Typography>
+                            <Typography
+                                variant="subtitle1"
+                                sx={{ fontWeight: "bold" }}
+                            >
+                                Total Yearly Budget:
+                                {" "}
+                                {totalYearlyBudget.toLocaleString(
+                                    "en-US",
+                                    {
+                                        style: "currency",
+                                        currency: "USD"
+                                    }
+                                )}
+                            </Typography>
+                        </Box>
                         <Button
+                            variant="contained"
                             onClick={() =>
                                 setCategoryManagerOpen(false)
                             }
@@ -2099,9 +2385,13 @@ function App() {
                             Close
                         </Button>
                     </DialogActions>
+
+
                 </Dialog>
 
             </Box>
+
+
 
             <div
                 style={{

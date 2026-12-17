@@ -2,6 +2,7 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy import or_
 from sqlalchemy import text
 from database import get_db
 from app.models.category import Category
@@ -147,61 +148,88 @@ def add_keyword(
     db.refresh(record)
     return record
 
-@router.post(
-    "/{category_id}/reassign"
-)
+@router.post("/{category_id}/reassign")
 def reassign_category(
         category_id: int,
         db: Session = Depends(get_db)
 ):
+    # Find the selected category
     category = (
         db.query(Category)
-        .filter(
-            Category.id == category_id
-        )
+        .filter(Category.id == category_id)
         .first()
     )
-    keywords = (
+    if not category:
+        raise HTTPException(
+            status_code=404,
+            detail="Category not found."
+        )
+    # Get all keywords for this category
+    keyword_records = (
         db.query(CategoryKeyword)
         .filter(
-            CategoryKeyword.category_id ==
-            category_id
+            CategoryKeyword.category_id == category_id
         )
         .all()
     )
-    (
-        db.query(Transaction)
-        .filter(
-            Transaction.category ==
-            category.name
+    keywords = list({
+        record.keyword.strip()
+        for record in keyword_records
+        if record.keyword and record.keyword.strip()
+    })
+    # Do not change existing assignments
+    # when there are no keywords.
+    if not keywords:
+        return {
+            "assigned": 0,
+            "message": "No keywords defined."
+        }
+    # Build matching conditions for all keywords
+    conditions = []
+    for keyword in keywords:
+        # Treat % and _ as literal characters
+        escaped_keyword = (
+            keyword
+            .replace("!", "!!")
+            .replace("%", "!%")
+            .replace("_", "!_")
         )
-        .update(
-            {"category": None}
+        conditions.append(
+            Transaction.description.ilike(
+                f"%{escaped_keyword}%",
+                escape="!"
+            )
         )
-    )
-    assigned = 0
-    for keyword_record in keywords:
-        keyword = (
-            keyword_record.keyword
-            .upper()
-        )
-        transactions = (
+    try:
+        # Clear existing assignments for this category
+        (
             db.query(Transaction)
             .filter(
-                Transaction.description
-                .ilike(
-                    f"%{keyword}%"
-                )
+                Transaction.category == category.name
             )
+            .update(
+                {"category": None},
+                synchronize_session=False
+            )
+        )
+        # Find transactions matching ANY keyword
+        transactions = (
+            db.query(Transaction)
+            .filter(or_(*conditions))
             .all()
         )
+        assigned = 0
+        # Assign each matching transaction once
         for transaction in transactions:
-            transaction.category = (
-                category.name
-            )
+            transaction.category = category.name
             assigned += 1
+        # Save all changes together
         db.commit()
         return {"assigned": assigned}
+    except Exception:
+        db.rollback()
+        raise
+
 
 @router.put("/keywords/{keyword_id}")
 def update_keyword(
