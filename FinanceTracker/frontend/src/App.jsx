@@ -116,7 +116,8 @@ function App() {
         useState(false);
     const [budgetDetailCategory, setBudgetDetailCategory] =
         useState("");
-
+    const [showAnnualProgress, setShowAnnualProgress] =
+        useState(false);
     const availableYears = [
         ...new Set(
             transactions
@@ -303,6 +304,101 @@ function App() {
             "% Used"
         )
     ];
+
+    const annualProgressColumns = [
+        {
+            field: "month",
+            headerName: "Month",
+            width: 120
+        },
+        currencyColumn(
+            "monthlyBudget",
+            "Monthly Budget"
+        ),
+        currencyColumn(
+            "credits",
+            "Credits"
+        ),
+        currencyColumn(
+            "spent",
+            "Spent"
+        ),
+        {
+            field: "net",
+            headerName: "Net",
+            width: 120,
+            align: "left",
+            headerAlign: "left",
+            renderCell: (params) => {
+                const amount = Number(params.value ?? 0);
+                const color =
+                    amount > 0
+                        ? "#2e7d32"
+                        : amount < 0
+                            ? "#d32f2f"
+                            : "#000000";
+                return (
+                    <span
+                        style={{
+                            color,
+                            fontWeight: "bold"
+                        }}
+                    >
+                        {amount.toLocaleString(
+                            "en-US",
+                            {
+                                style: "currency",
+                                currency: "USD",
+                                signDisplay: "exceptZero"
+                            }
+                        )}
+                    </span>
+                );
+            }
+        },
+
+
+        currencyColumn(
+            "runningBudget",
+            "Running Budget"
+        ),
+        currencyColumn(
+            "runningNetSpent",
+            "Running Spent"
+        ),
+        {
+            field: "remaining",
+            headerName: "Remaining",
+            width: 150,
+            align: "right",
+            headerAlign: "right",
+            renderCell: (params) => {
+                const amount =
+                    Number(params.value ?? 0);
+                return (
+                    <span
+                        style={{
+                            color:
+                                amount >= 0
+                                    ? "#2e7d32"
+                                    : "#d32f2f",
+
+                            fontWeight: "bold"
+                        }}
+                    >
+                        {amount.toLocaleString(
+                            "en-US",
+                            {
+                                style: "currency",
+                                currency: "USD"
+                            }
+                        )}
+                    </span>
+                );
+            }
+        }
+    ];
+
     const [budgetView,
         setBudgetView] =
         useState("monthly");
@@ -319,6 +415,95 @@ function App() {
                 .toISOString()
                 .split("T")[0];
         });
+    const annualProgressRows = (() => {
+        // Total monthly budget across all categories
+        const monthlyBudget = categoryList.reduce(
+            (total, category) =>
+                total + Number(category.budget ?? 0),
+            0
+        );
+        let runningBudget = 0;
+        let runningNetSpent = 0;
+        const rows = [];
+        const months = [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December"
+        ];
+        for (let month = 1; month <= 12; month++) {
+            const monthlyTransactions = transactions.filter(t => {
+                const transactionDate =
+                    String(t.transaction_date ?? "");
+                const transactionYear =
+                    Number(transactionDate.slice(0, 4));
+                const transactionMonth =
+                    Number(transactionDate.slice(5, 7));
+                return (
+                    transactionYear === Number(selectedYear) &&
+                    transactionMonth === month
+                );
+            });
+            // Expenses are stored as negative amounts
+            const spent = monthlyTransactions.reduce(
+                (total, t) => {
+                    const amount = Number(t.amount ?? 0);
+                    const hasValidCategory = categoryList.some(
+                        category =>
+                            category.name === t.category
+                    );
+                    if (amount < 0 && hasValidCategory) {
+                        return total + Math.abs(amount);
+                    }
+                    return total;
+                },
+                0
+            );
+            // Credits are stored as positive amounts
+            const credits = monthlyTransactions.reduce(
+                (total, t) => {
+                    const amount = Number(t.amount ?? 0);
+                    const hasValidCategory = categoryList.some(
+                        category =>
+                            category.name === t.category
+                    );
+                    if (amount > 0 && hasValidCategory) {
+                        return total + amount;
+                    }
+                    return total;
+                },
+                0
+            );
+
+            const net = monthlyBudget + credits - spent;
+            runningBudget += monthlyBudget;
+            runningNetSpent += spent - credits;
+            const remaining =
+                runningBudget - runningNetSpent;
+            rows.push({
+                id: month,
+                month: months[month - 1],
+                monthlyBudget,
+                spent,
+                credits,
+                net,
+                runningBudget,
+                runningNetSpent,
+                remaining
+            });
+        }
+        return rows;
+    })();
+
+
     useEffect(() => {
         loadTransactions();
         loadDashboard();
@@ -1500,58 +1685,112 @@ function App() {
             </Card>
 
 
-            <FormControl
-                sx={{
 
-                    ...filterStyle,
-                    width: 130,
+
+
+
+
+            <Box
+                sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 2,
+                    flexWrap: "wrap",
                     mb: 2
                 }}
             >
-                <InputLabel>
-                    Budget View
-                </InputLabel>
+                {/* BUDGET VIEW SELECTOR */}
 
-                <Select
-                    value={budgetView}
-                    label="Budget View"
-                    onChange={(e) =>
-                        setBudgetView(
-                            e.target.value
-                        )
+                <FormControl
+                    variant="outlined"
+                    sx={{
+                        width: 200,
+                        m: 0
+                    }}
+                >
+                    <InputLabel
+                        id="budget-view-label"
+                        sx={{
+                            color: "#ffffff",
+                            "&.Mui-focused": {
+                                color: "#90caf9"
+                            }
+                        }}
+                    >
+                        Budget View
+                    </InputLabel>
+                    <Select
+                        labelId="budget-view-label"
+                        value={budgetView}
+                        label="Budget View"
+                        onChange={(e) =>
+                            setBudgetView(e.target.value)
+                        }
+                        sx={{
+                            height: 56,
+                            color: "#ffffff",
+                            "& .MuiSelect-icon": {
+                                color: "#ffffff"
+                            },
+                            "& .MuiOutlinedInput-notchedOutline": {
+                                borderColor: "#aaaaaa"
+                            },
+                            "&:hover .MuiOutlinedInput-notchedOutline": {
+                                borderColor: "#ffffff"
+                            },
+                            "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+                                borderColor: "#90caf9"
+                            }
+                        }}
+                    >
+                        <MenuItem value="monthly">
+                            Monthly
+                        </MenuItem>
+                        <MenuItem value="yearly">
+                            Yearly
+                        </MenuItem>
+                    </Select>
+                </FormControl>
+                {/* BUDGET REPORT DETAILS BUTTON */}
+
+                <Button
+                    variant="contained"
+                    color="info"
+                    sx={{
+                        height: 56,
+                        px: 3
+                    }}
+                    onClick={() =>
+                        setShowBudgetReport(!showBudgetReport)
                     }
                 >
-                    <MenuItem
-                        value="monthly"
-                    >
-                        Monthly
-                    </MenuItem>
-
-                    <MenuItem
-                        value="yearly"
-                    >
-                        Yearly
-                    </MenuItem>
-
-                </Select>
-            </FormControl>
-
-            <Button
-                variant="contained"
-                color="info"
-                sx={{ mb: 2 }}
-                onClick={() =>
-                    setShowBudgetReport(
-                        !showBudgetReport
-                    )
-                }
-            >
-                {
-                    showBudgetReport
+                    {showBudgetReport
                         ? "Hide Budget Report Details"
                         : "Show Budget Report Details"
-                }
-            </Button>
+                    }
+                </Button>
+
+                {/* ANNUAL BUDGET PROGRESS BUTTON */}
+
+                <Button
+                    variant="contained"
+                    color="secondary"
+                    sx={{
+                        height: 56,
+                        px: 3
+                    }}
+                    onClick={() =>
+                        setShowAnnualProgress(prev => !prev)
+                    }
+                >
+                    {showAnnualProgress
+                        ? "Hide Annual Budget Progress"
+                        : "Show Annual Budget Progress"
+                    }
+                </Button>
+
+            </Box>
+
 
             {
                 showBudgetReport &&
@@ -2604,6 +2843,60 @@ function App() {
                     </Button>
                 </DialogActions>
             </Dialog>
+
+            {showAnnualProgress && (
+                <Box
+                    sx={{
+                        mt: 3,
+                        p: 2,
+                        border: "1px solid #ccc",
+                        borderRadius: 2
+                    }}
+                >
+                    <Typography
+                        variant="h6"
+                        sx={{
+                            fontWeight: "bold",
+                            mb: 2
+                        }}
+                    >
+                        Annual Budget Progress - {selectedYear}
+                    </Typography>
+                    <Box
+                        sx={{
+                            width: "100%",
+                            height: 760
+                        }}
+                    >
+                        <DataGrid
+                            rows={annualProgressRows}
+                            columns={annualProgressColumns}
+                            hideFooter
+                            disableRowSelectionOnClick
+                            getRowClassName={(params) =>
+                                params.indexRelativeToCurrentPage % 2 === 0
+                                    ? "even-row"
+                                    : "odd-row"
+                            }
+                            sx={{
+                                "& .even-row": {
+                                    backgroundColor: "#f5f5f5"
+                                },
+
+                                "& .odd-row": {
+                                    backgroundColor: "#ffffff"
+                                },
+
+                                "& .MuiDataGrid-row:hover": {
+                                    backgroundColor: "#dbeafe"
+                                }
+                            }}
+                        />
+                    </Box>
+                </Box>
+            )}
+
+
 
             <div
                 style={{
