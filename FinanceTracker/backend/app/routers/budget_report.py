@@ -111,7 +111,7 @@ def budget_report(
                 ) * 100,
                 1
             )
-
+        percent_used = 0
         if (
                 available is not None
                 and available > 0

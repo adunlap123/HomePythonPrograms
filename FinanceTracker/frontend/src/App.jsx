@@ -1,28 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
 import api from "./api";
 import {
+    Dialog as Dialog,
+    DialogTitle as DialogTitle,
+    DialogContent as DialogContent,
+    DialogActions as DialogActions,
+    Button as Button,
     Box,
+    Typography as Typography,
     FormControl,
     InputLabel,
     MenuItem,
+    Card,
+    CardContent,
+    Tooltip,
+    IconButton,
+    Slider,
     Select
 } from "@mui/material";
+
+import {
+    Upload as UploadIcon,
+    Download as DownloadIcon,
+    RestartAlt as RestartAltIcon
+} from "@mui/icons-material";
+
 import { DataGrid } from "@mui/x-data-grid";
 import TextField from "@mui/material/TextField";
-import Dialog from "@mui/material/Dialog";
-import DialogTitle from "@mui/material/DialogTitle";
-import DialogContent from "@mui/material/DialogContent";
-import DialogActions from "@mui/material/DialogActions";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Typography from "@mui/material/Typography";
-import Tooltip from "@mui/material/Tooltip";
-import IconButton from "@mui/material/IconButton";
-import UploadIcon from "@mui/icons-material/Upload";
-import DownloadIcon from "@mui/icons-material/Download";
-import Slider from "@mui/material/Slider";
-import RestartAltIcon from "@mui/icons-material/RestartAlt";
 
 const filterStyle = {
     width: 250,
@@ -108,6 +112,10 @@ function App() {
         "November",
         "December"
     ];
+    const [budgetDetailOpen, setBudgetDetailOpen] =
+        useState(false);
+    const [budgetDetailCategory, setBudgetDetailCategory] =
+        useState("");
 
     const availableYears = [
         ...new Set(
@@ -223,48 +231,57 @@ function App() {
             );
         }
     });
-
+    const clickableCategoryColumn = {
+        field: "category",
+        headerName: "Category",
+        width: 200,
+        renderCell: (params) => (
+            <Button
+                variant="text"
+                size="small"
+                onClick={(event) => {
+                    event.stopPropagation();
+                    openBudgetDetail(
+                        params.row.category
+                    );
+                }}
+                sx={{
+                    textTransform: "none",
+                    justifyContent: "flex-start",
+                    fontWeight: "bold",
+                    textDecoration: "underline"
+                }}
+            >
+                {params.value}
+            </Button>
+        )
+    };
 
     const monthlyColumns = [
-
-        {
-            field: "category",
-            headerName: "Category",
-            width: 200
-        },
-
+        clickableCategoryColumn,
         currencyColumn(
             "budget",
             "Budget"
         ),
-
         currencyColumn(
             "added",
             "Added"
         ),
-
         currencyColumn(
             "spent",
             "Spent"
         ),
-
         remainingColumn(
             "remaining",
             "Left"
         ),
-
         percentColumn(
             "percent_used",
             "% Used"
         )
-
     ];
     const yearlyColumns = [
-        {
-            field: "category",
-            headerName: "Category",
-            width: 200
-        },
+        clickableCategoryColumn,
         currencyColumn(
             "yearly_budget",
             "Budget"
@@ -773,7 +790,6 @@ function App() {
         if (!file) {
             return;
         }
-
         const formData =
             new FormData();
 
@@ -781,9 +797,7 @@ function App() {
             "file",
             file
         );
-
         try {
-
             const response =
                 await api.post(
                     "/transactions/import-csv",
@@ -795,24 +809,27 @@ function App() {
                         }
                     }
                 );
-
             alert(
                 `Import Complete\n\n` +
                 `Inserted: ${response.data.inserted}\n` +
                 `Duplicates: ${response.data.duplicates}`
             );
             await refreshAllData();
-            rresetFilters();
-
+            resetFilters();
         }
         catch (error) {
-
             console.error(error);
-
             alert(
                 "CSV import failed."
             );
         }
+    }
+    function openBudgetDetail(categoryName) {
+        setBudgetDetailCategory(categoryName);
+        setBudgetDetailOpen(true);
+    }
+    function closeBudgetDetail() {
+        setBudgetDetailOpen(false);
     }
     const accounts = useMemo(() => {
         return [
@@ -978,7 +995,45 @@ function App() {
             ]);
         }
     }
-
+    const budgetDetailTransactions = transactions
+        .filter(t => {
+            // Match selected category
+            const categoryMatch =
+                t.category === budgetDetailCategory;
+            // Get transaction year and month
+            const transactionDate =
+                String(t.transaction_date ?? "");
+            const transactionYear =
+                Number(transactionDate.slice(0, 4));
+            const transactionMonth =
+                Number(transactionDate.slice(5, 7));
+            // Match selected year
+            const yearMatch =
+                transactionYear === Number(selectedYear);
+            // Match selected month
+            const monthMatch =
+                transactionMonth === Number(selectedMonth);
+            // Yearly report ignores month
+            if (budgetView === "yearly") {
+                return categoryMatch && yearMatch;
+            }
+            // Monthly report uses month and year
+            return (
+                categoryMatch &&
+                yearMatch &&
+                monthMatch
+            );
+        })
+        .sort((a, b) =>
+            String(b.transaction_date ?? "").localeCompare(
+                String(a.transaction_date ?? "")
+            )
+        );
+    const budgetDetailTotal = budgetDetailTransactions.reduce(
+        (total, transaction) =>
+            total + Number(transaction.amount ?? 0),
+        0
+    );
     const categories =
         categoryList.map(
             c => c.name
@@ -2389,9 +2444,166 @@ function App() {
 
                 </Dialog>
 
+
             </Box>
 
+            <Dialog
+                open={budgetDetailOpen}
+                onClose={closeBudgetDetail}
+                maxWidth="md"
+                fullWidth
+            >
+                <DialogTitle
+                    sx={{
+                        fontWeight: "bold",
+                        backgroundColor: "#1976d2",
+                        color: "white"
+                    }}
+                >
+                    Transactions: {budgetDetailCategory}
+                </DialogTitle>
+                <DialogContent>
+                    <Typography
+                        variant="subtitle1"
+                        sx={{
+                            mt: 2,
+                            mb: 2,
+                            fontWeight: "bold"
+                        }}
+                    >
+                        {budgetView === "monthly"
+                            ? `${monthNames[Number(selectedMonth) - 1]} ${selectedYear}`
+                            : `Year ${selectedYear}`
+                        }
+                        {" | "}
+                        {budgetDetailTransactions.length} Transactions
+                    </Typography>
+                    <Box
+                        sx={{
+                            width: "100%",
+                            height: 500
+                        }}
+                    >
+                        <DataGrid
+                            getRowClassName={(params) =>
+                                params.indexRelativeToCurrentPage % 2 === 0
+                                    ? "even-row"
+                                    : "odd-row"
+                            }
+                            sx={{
+                                "& .even-row": {backgroundColor: "#f5f5f5"},
+                                "& .odd-row": {backgroundColor: "#ffffff"},
+                                "& .MuiDataGrid-row:hover": {backgroundColor: "#dbeafe !important"}
+                            }}
+                            rows={budgetDetailTransactions}
+                            columns={[
+                                {
+                                    field: "transaction_date",
+                                    headerName: "Date",
+                                    width: 140
+                                },
+                                {
+                                    field: "description",
+                                    headerName: "Description",
+                                    flex: 1,
+                                    minWidth: 350,
+                                    maxWidth: 400
+                                },
 
+                                {
+                                    field: "amount",
+                                    headerName: "Amount",
+                                    width: 130,
+                                    align: "right",
+                                    headerAlign: "right",
+                                    renderCell: (params) => {
+                                        const amount = Number(params.value ?? 0);
+                                        const color =
+                                            amount > 0
+                                                ? "#2e7d32"
+                                                : amount < 0
+                                                    ? "#d32f2f"
+                                                    : "#000000";
+                                        return (
+                                            <span
+                                                style={{
+                                                    color: color,
+                                                    fontWeight: "bold"
+                                                }}
+                                            >
+                                                {amount.toLocaleString(
+                                                    "en-US",
+                                                    {
+                                                        style: "currency",
+                                                        currency: "USD"
+                                                    }
+                                                )}
+                                            </span>
+                                        );
+                                    }
+                                }
+
+                            ]}
+                            initialState={{
+                                sorting: {
+                                    sortModel: [
+                                        {
+                                            field: "transaction_date",
+                                            sort: "desc"
+                                        }
+                                    ]
+                                },
+                                pagination: {
+                                    paginationModel: {
+                                        page: 0,
+                                        pageSize: 50
+                                    }
+                                }
+                            }}
+                            pageSizeOptions={[10, 20, 50, 100]}
+                            disableRowSelectionOnClick
+                        />
+                    </Box>
+                    <Box
+                        sx={{
+                            display: "flex",
+                            justifyContent: "flex-end",
+                            alignItems: "center",
+                            mt: 2,
+                            p: 2,
+                            backgroundColor: "#e3f2fd",
+                            borderRadius: 1,
+                            border: "1px solid #90caf9"
+                        }}
+                    >
+                        <Typography
+                            variant="h6"
+                            sx={{
+                                fontWeight: "bold"
+                            }}
+                        >
+                            Transaction Total:{" "}
+                            {budgetDetailTotal.toLocaleString(
+                                "en-US",
+                                {
+                                    style: "currency",
+                                    currency: "USD"
+                                }
+                            )}
+                        </Typography>
+                    </Box>
+
+
+                </DialogContent>
+                <DialogActions>
+                    <Button
+                        onClick={closeBudgetDetail}
+                        variant="contained"
+                    >
+                        Close
+                    </Button>
+                </DialogActions>
+            </Dialog>
 
             <div
                 style={{
