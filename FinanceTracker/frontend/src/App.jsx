@@ -1795,13 +1795,21 @@ function App() {
             {
                 showBudgetReport &&
                 budgetReport.length > 0 && (
-                    <Box sx={{ mt: 3 }}>
-                        <Typography
-                            variant="h5"
-                            sx={{ mb: 2 }}
-                        >
-                            Budget Report
-                        </Typography>
+
+                <Box sx={{ mt: 3, width: "100%" }}>
+                    <Typography
+                        variant="h5"
+                        sx={{ mb: 2 }}
+                    >
+                        Budget Report
+                    </Typography>
+
+                    <Box
+                        sx={{ mt: 3,
+                            height: 600,
+                            width: "100%"
+                        }}>
+
                         <DataGrid
                             rows={
                                 budgetReport.map(
@@ -1812,7 +1820,7 @@ function App() {
                                 )
                             }
                             columns={budgetColumns}
-                            autoHeight
+
                             hideFooter
 
                             getRowClassName={(params) =>
@@ -1853,6 +1861,7 @@ function App() {
 
                         />
                     </Box>
+                </Box>
                 )
             }
 
