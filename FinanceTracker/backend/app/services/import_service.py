@@ -43,81 +43,57 @@ def clean_amount(value):
 
 
 def find_header_and_columns(ws):
-
     found_all_transactions = False
-
     for row in ws.iter_rows():
-
         first_cell = row[0].value
-
         if first_cell is None:
             continue
-
         first_cell = str(first_cell).strip()
-
         #
         # Case 1
         # The actual header row.
         #
         if first_cell == "Date , not sorted":
-
             header_row = row[0].row
-
         #
         # Case 2
         # Marker row. Actual header is next row.
         #
         elif first_cell == "All transactionsShowing , All transactions":
-
             found_all_transactions = True
-
             continue
-
         #
         # Next row after marker becomes header.
         #
         elif found_all_transactions:
-
             header_row = row[0].row
-
             found_all_transactions = False
-
         else:
             continue
-
         date_col = None
         desc_col = None
         amount_col = None
-
         for idx, cell in enumerate(row[:10]):
-
             if cell.value is None:
                 continue
-
             value = str(cell.value).lower()
-
             if "date" in value:
                 date_col = idx
-
             if "description" in value:
                 desc_col = idx
-
             if "amount" in value:
                 amount_col = idx
-
         if (
             date_col is not None
             and desc_col is not None
             and amount_col is not None
         ):
-
             return (
                 header_row,
                 date_col,
                 desc_col,
                 amount_col
             )
-
     return None
 
 
@@ -147,92 +123,65 @@ def import_hsa_sheet(
         worksheet,
         import_start_date
 ):
-
     inserted = 0
     duplicates = 0
     header_row = None
-
     for row in worksheet.iter_rows():
-
         values = [
             str(cell.value).strip()
             if cell.value is not None
             else ""
             for cell in row
         ]
-
         if any(
                 "processed date" in str(v).lower()
                 for v in values
         ):
-
             header_row = row[0].row
-
             for idx, value in enumerate(values):
-
                 text = str(value).strip().lower()
-
                 if "processed date" in text:
                     processed_date_col = idx
-
                 elif "description" in text:
                     description_col = idx
-
                 elif "contribution" in text:
                     contribution_col = idx
-
                 elif "withdrawal" in text:
                     withdrawal_col = idx
-
-
     if header_row is None:
         return (0, 0)
-
     for row in worksheet.iter_rows(
             min_row=header_row + 1
     ):
-
         date_value = row[
             processed_date_col
         ].value
-
         description = row[
             description_col
         ].value
-
         contribution = row[
             contribution_col
         ].value
-
         withdrawal = row[
             withdrawal_col
         ].value
-
         if not date_value:
             continue
-
         if not description:
             continue
-
         amount = None
-
         if contribution:
-
             amount = clean_amount(
                 contribution
             )
-
         elif withdrawal:
-
             amount = (
                 clean_amount(
                     withdrawal
                 ) * -1
             )
-
         if amount is None:
             continue
-
         if isinstance(
                 date_value,
                 datetime
@@ -244,7 +193,6 @@ def import_hsa_sheet(
             str(description)
             .strip()
         )
-
         if transaction_exists(
                 db,
                 "HSA",
@@ -252,18 +200,15 @@ def import_hsa_sheet(
                 description,
                 amount
         ):
-
             duplicates += 1
 
             continue
-
         assigned_category = (
             find_category_for_description(
                 db,
                 description
             )
         )
-
         record = Transaction(
             account_name="HSA",
             transaction_date=date_value,
@@ -273,13 +218,9 @@ def import_hsa_sheet(
             notes=None,
             imported_date=date.today()
         )
-
         db.add(record)
-
         inserted += 1
-
     db.commit()
-
     return (
         inserted,
         duplicates
@@ -289,23 +230,26 @@ def import_hsa_sheet(
 def import_fidelity_file(
         db: Session,
         file_path: str,
-        import_start_date
+        import_start_date,
+        selected_sheets=None
 ):
-
     workbook = load_workbook(
         file_path,
         data_only=True
     )
     inserted = 0
     duplicates = 0
-
     for sheet_name in SHEETS:
-
+        # Skip accounts not selected by the user
+        if (
+                selected_sheets is not None
+                and sheet_name not in selected_sheets
+        ):
+            continue
+        # Skip sheets missing from the workbook
         if sheet_name not in workbook.sheetnames:
             continue
-
         worksheet = workbook[sheet_name]
-
         if sheet_name == "HSA":
             hsa_inserted, hsa_duplicates = (
                 import_hsa_sheet(
@@ -314,75 +258,54 @@ def import_fidelity_file(
                     import_start_date
                 )
             )
-
             inserted += hsa_inserted
             duplicates += hsa_duplicates
-
             continue
-
-
         header_info = find_header_and_columns(
             worksheet
         )
-
         if header_info is None:
             print(
                 f"Header not found in {sheet_name}"
             )
             continue
-
         (
             header_row,
             date_col,
             desc_col,
             amount_col
         ) = header_info
-
         for row in worksheet.iter_rows(
                 min_row=header_row + 1
         ):
-
             try:
                 header_text = " ".join(
-
                     str(cell.value)
                     for cell in row[:10]
                     if cell.value is not None
-
                 ).lower()
-
                 if (
                         "date" in header_text and
                         "description" in header_text and
                         "amount" in header_text
                 ):
-
                     for idx, cell in enumerate(row[:10]):
-
                         if cell.value is None:
                             continue
-
                         value = str(cell.value).lower()
-
                         if "date" in value:
                             date_col = idx
-
                         if "description" in value:
                             desc_col = idx
-
                         if "amount" in value:
                             amount_col = idx
-
                     continue
-
                 date_value = row[
                     date_col
                 ].value
-
                 description = row[
                     desc_col
                 ].value
-
                 amount_raw = row[
                     amount_col
                 ].value
@@ -403,26 +326,19 @@ def import_fidelity_file(
                             and candidate is not None
                     ):
                         amount_raw = candidate
-
-
                 if date_value is None:
                     continue
-
                 if description is None:
                     continue
-
                 amount = clean_amount(
                     amount_raw
                 )
-
                 if amount is None:
                     continue
-
                 # Reverse sign
                 # Credi* card accounts need their sign fli*ped
                 if sheet_name in INVERT_ACCOUNTS:
                     amount *= -1
-
                 if isinstance(
                         date_value,
                         datetime
@@ -435,7 +351,6 @@ def import_fidelity_file(
                 description = (
                     str(description).strip()
                 )
-
                 if transaction_exists(
                         db,
                         sheet_name,
@@ -452,7 +367,6 @@ def import_fidelity_file(
                         description
                     )
                 )
-
                 record = Transaction(
                     account_name=sheet_name,
                     transaction_date=date_value,
@@ -462,20 +376,13 @@ def import_fidelity_file(
                     notes=None,
                     imported_date = date.today()
                 )
-
-
                 db.add(record)
-
                 inserted += 1
-
             except Exception as ex:
-
                 print(
                     f"{sheet_name}: {ex}"
                 )
-
         db.commit()
-
     return {
         "inserted": inserted,
         "duplicates": duplicates

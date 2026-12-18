@@ -16,7 +16,10 @@ import {
     Tooltip,
     IconButton,
     Slider,
-    Select
+    Select,
+    Checkbox,
+    FormControlLabel,
+    FormGroup
 } from "@mui/material";
 
 import {
@@ -43,13 +46,19 @@ const filterStyle = {
         color: "white"
     }
 };
-
+const IMPORT_ACCOUNTS = [
+    "ChaseCheck",
+    "ChaseSavings",
+    "ChaseCredit",
+    "ChaseSapphire",
+    "ChaseCot",
+    "HSA"
+];
 
 function App() {
     const today = new Date();
     const [selectedMonth, setSelectedMonth] =
         useState(today.getMonth() + 1);
-
     const [selectedYear, setSelectedYear] =
         useState(today.getFullYear());
     const [searchText, setSearchText] =
@@ -118,6 +127,10 @@ function App() {
         useState("");
     const [showAnnualProgress, setShowAnnualProgress] =
         useState(false);
+    const [importDialogOpen, setImportDialogOpen] =
+        useState(false);
+    const [selectedImportAccounts, setSelectedImportAccounts] =
+        useState([...IMPORT_ACCOUNTS]);
     const availableYears = [
         ...new Set(
             transactions
@@ -942,7 +955,37 @@ function App() {
             );
         }
     }
-
+    async function importSelectedTransactions() {
+        if (selectedImportAccounts.length === 0) {
+            alert("Please select at least one account.");
+            return;
+        }
+        try {
+            const response = await api.post(
+                "/imports/fidelity",
+                {
+                    import_start_date: importStartDate,
+                    accounts: selectedImportAccounts
+                }
+            );
+            setImportDialogOpen(false);
+            await refreshAllData();
+            resetFilters();
+            alert(
+                `Import Complete\n\n` +
+                `Accounts Selected: ${selectedImportAccounts.length}\n` +
+                `Inserted: ${response.data.inserted}\n` +
+                `Duplicates: ${response.data.duplicates}`
+            );
+        }
+        catch (error) {
+            console.error(error);
+            alert(
+                error.response?.data?.detail ||
+                "Transaction import failed."
+            );
+        }
+    }
     async function clearTransactions() {
 
         const confirmed =
@@ -1180,6 +1223,27 @@ function App() {
             ]);
         }
     }
+    function openImportDialog() {
+        // Default to all six accounts
+        setSelectedImportAccounts([...IMPORT_ACCOUNTS]);
+        setImportDialogOpen(true);
+    }
+    function toggleImportAccount(account) {
+        setSelectedImportAccounts(previous => {
+            if (previous.includes(account)) {
+                return previous.filter(
+                    item => item !== account
+                );
+            }
+            return [...previous, account];
+        });
+    }
+    function selectAllImportAccounts() {
+        setSelectedImportAccounts([...IMPORT_ACCOUNTS]);
+    }
+    function clearAllImportAccounts() {
+        setSelectedImportAccounts([]);
+    }
     const budgetDetailTransactions = transactions
         .filter(t => {
             // Match selected category
@@ -1401,7 +1465,7 @@ function App() {
             <Button
                 variant="contained"
                 color="primary"
-                onClick={confirmImport}
+                onClick={openImportDialog}
                 >
                 Import
             </Button>
@@ -2012,6 +2076,113 @@ function App() {
                         <RestartAltIcon />
                     </IconButton>
                 </Tooltip>
+
+
+<Dialog
+    open={importDialogOpen}
+    onClose={() => setImportDialogOpen(false)}
+    maxWidth="sm"
+    fullWidth
+>
+    <DialogTitle
+        sx={{
+            fontWeight: "bold",
+            color: "#1976d2"
+        }}
+    >
+        Import Transactions
+    </DialogTitle>
+
+    <DialogContent dividers>
+
+        <Typography sx={{ mb: 2 }}>
+            Select the accounts you want to import:
+        </Typography>
+
+        <FormGroup>
+
+            {IMPORT_ACCOUNTS.map(account => (
+
+                <FormControlLabel
+                    key={account}
+                    label={account}
+                    control={
+                        <Checkbox
+                            checked={
+                                selectedImportAccounts.includes(account)
+                            }
+                            onChange={() =>
+                                toggleImportAccount(account)
+                            }
+                        />
+                    }
+                />
+
+            ))}
+
+        </FormGroup>
+
+        <Box
+            sx={{
+                display: "flex",
+                gap: 1,
+                mt: 2,
+                mb: 3
+            }}
+        >
+            <Button
+                variant="outlined"
+                onClick={selectAllImportAccounts}
+            >
+                Select All
+            </Button>
+
+            <Button
+                variant="outlined"
+                onClick={clearAllImportAccounts}
+            >
+                Clear All
+            </Button>
+        </Box>
+
+        <TextField
+            label="Import Start Date"
+            type="date"
+            value={importStartDate}
+            onChange={(e) =>
+                setImportStartDate(e.target.value)
+            }
+            fullWidth
+            slotProps={{
+                inputLabel: {
+                    shrink: true
+                }
+            }}
+            helperText="Transactions before this date will not be imported."
+        />
+
+    </DialogContent>
+
+    <DialogActions>
+
+        <Button
+            onClick={() => setImportDialogOpen(false)}
+        >
+            Cancel
+        </Button>
+
+        <Button
+            variant="contained"
+            color="primary"
+            disabled={selectedImportAccounts.length === 0}
+            onClick={importSelectedTransactions}
+        >
+            Import Selected ({selectedImportAccounts.length})
+        </Button>
+
+    </DialogActions>
+
+</Dialog>
 
                 <Dialog
                     open={editOpen}

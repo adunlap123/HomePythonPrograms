@@ -5191,7 +5191,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.routers.category_keywords">app.routers.category_keywords</a>
+    <a href="#app.routers.categories">app.routers.categories</a>
+ &#8226;   <a href="#app.routers.category_keywords">app.routers.category_keywords</a>
  &#8226;   <a href="#app.services.import_service">app.services.import_service</a>
  &#8226;   <a href="#main">main</a>
 
@@ -5213,6 +5214,7 @@ imports:
   <div class="import">
 imported by:
     <a href="#app.routers.budget_report">app.routers.budget_report</a>
+ &#8226;   <a href="#app.routers.categories">app.routers.categories</a>
  &#8226;   <a href="#app.routers.dashboard">app.routers.dashboard</a>
  &#8226;   <a href="#app.routers.transactions">app.routers.transactions</a>
  &#8226;   <a href="#app.services.import_service">app.services.import_service</a>
@@ -5271,9 +5273,16 @@ imported by:
 <span class="moduletype">SourceModule</span>  <div class="import">
 imports:
     <a href="#app.models.category">app.models.category</a>
+ &#8226;   <a href="#app.models.category_keyword">app.models.category_keyword</a>
+ &#8226;   <a href="#app.models.transaction">app.models.transaction</a>
  &#8226;   <a href="#app.routers">app.routers</a>
+ &#8226;   <a href="#app.schemas.category">app.schemas.category</a>
+ &#8226;   <a href="#app.schemas.category_keyword">app.schemas.category_keyword</a>
+ &#8226;   <a href="#csv">csv</a>
  &#8226;   <a href="#database">database</a>
  &#8226;   <a href="#fastapi">fastapi</a>
+ &#8226;   <a href="#fastapi.responses">fastapi.responses</a>
+ &#8226;   <a href="#io">io</a>
  &#8226;   <a href="#sqlalchemy">sqlalchemy</a>
  &#8226;   <a href="#sqlalchemy.orm">sqlalchemy.orm</a>
 
@@ -5294,7 +5303,6 @@ imports:
     <a href="#app.models.category">app.models.category</a>
  &#8226;   <a href="#app.models.category_keyword">app.models.category_keyword</a>
  &#8226;   <a href="#app.routers">app.routers</a>
- &#8226;   <a href="#app.services.import_service">app.services.import_service</a>
  &#8226;   <a href="#database">database</a>
  &#8226;   <a href="#fastapi">fastapi</a>
  &#8226;   <a href="#sqlalchemy.orm">sqlalchemy.orm</a>
@@ -5339,6 +5347,8 @@ imports:
  &#8226;   <a href="#database">database</a>
  &#8226;   <a href="#datetime">datetime</a>
  &#8226;   <a href="#fastapi">fastapi</a>
+ &#8226;   <a href="#pydantic">pydantic</a>
+ &#8226;   <a href="#pydantic.BaseModel">pydantic.BaseModel</a>
  &#8226;   <a href="#sqlalchemy.orm">sqlalchemy.orm</a>
 
   </div>
@@ -5384,7 +5394,45 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.schemas.transaction">app.schemas.transaction</a>
+    <a href="#app.schemas.category">app.schemas.category</a>
+ &#8226;   <a href="#app.schemas.category_keyword">app.schemas.category_keyword</a>
+ &#8226;   <a href="#app.schemas.transaction">app.schemas.transaction</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="app.schemas.category"></a>
+  <a target="code" href="///C:/Users/akdsh/PycharmProjects/HomePythonPrograms/FinanceTracker/backend/app/schemas/category.py" type="text/plain"><tt>app.schemas.category</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#app.schemas">app.schemas</a>
+ &#8226;   <a href="#pydantic">pydantic</a>
+ &#8226;   <a href="#pydantic.BaseModel">pydantic.BaseModel</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#app.routers.categories">app.routers.categories</a>
+
+  </div>
+
+</div>
+
+<div class="node">
+  <a name="app.schemas.category_keyword"></a>
+  <a target="code" href="///C:/Users/akdsh/PycharmProjects/HomePythonPrograms/FinanceTracker/backend/app/schemas/category_keyword.py" type="text/plain"><tt>app.schemas.category_keyword</tt></a>
+<span class="moduletype">SourceModule</span>  <div class="import">
+imports:
+    <a href="#app.schemas">app.schemas</a>
+ &#8226;   <a href="#pydantic">pydantic</a>
+ &#8226;   <a href="#pydantic.BaseModel">pydantic.BaseModel</a>
+
+  </div>
+  <div class="import">
+imported by:
+    <a href="#app.routers.categories">app.routers.categories</a>
 
   </div>
 
@@ -5441,8 +5489,7 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.routers.category_keywords">app.routers.category_keywords</a>
- &#8226;   <a href="#app.routers.imports">app.routers.imports</a>
+    <a href="#app.routers.imports">app.routers.imports</a>
 
   </div>
 
@@ -8259,7 +8306,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.routers.transactions">app.routers.transactions</a>
+    <a href="#app.routers.categories">app.routers.categories</a>
+ &#8226;   <a href="#app.routers.transactions">app.routers.transactions</a>
  &#8226;   <a href="#importlib.metadata">importlib.metadata</a>
  &#8226;   <a href="#setuptools._vendor.wheel.wheelfile">setuptools._vendor.wheel.wheelfile</a>
 
@@ -12833,7 +12881,8 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#fastapi">fastapi</a>
+    <a href="#app.routers.categories">app.routers.categories</a>
+ &#8226;   <a href="#fastapi">fastapi</a>
  &#8226;   <a href="#fastapi.openapi.utils">fastapi.openapi.utils</a>
  &#8226;   <a href="#main">main</a>
 
@@ -15215,6 +15264,7 @@ imported by:
  &#8226;   <a href="#anyio._core._subprocesses">anyio._core._subprocesses</a>
  &#8226;   <a href="#anyio._core._tempfile">anyio._core._tempfile</a>
  &#8226;   <a href="#anyio.abc._sockets">anyio.abc._sockets</a>
+ &#8226;   <a href="#app.routers.categories">app.routers.categories</a>
  &#8226;   <a href="#app.routers.transactions">app.routers.transactions</a>
  &#8226;   <a href="#asyncio.graph">asyncio.graph</a>
  &#8226;   <a href="#asyncio.proactor_events">asyncio.proactor_events</a>
@@ -23974,7 +24024,10 @@ imports:
   </div>
   <div class="import">
 imported by:
-    <a href="#app.schemas.transaction">app.schemas.transaction</a>
+    <a href="#app.routers.imports">app.routers.imports</a>
+ &#8226;   <a href="#app.schemas.category">app.schemas.category</a>
+ &#8226;   <a href="#app.schemas.category_keyword">app.schemas.category_keyword</a>
+ &#8226;   <a href="#app.schemas.transaction">app.schemas.transaction</a>
  &#8226;   <a href="#fastapi._compat.shared">fastapi._compat.shared</a>
  &#8226;   <a href="#fastapi._compat.v2">fastapi._compat.v2</a>
  &#8226;   <a href="#fastapi._form_limits">fastapi._form_limits</a>
@@ -24048,7 +24101,10 @@ imported by:
   <a target="code" href="" type="text/plain"><tt>pydantic.BaseModel</tt></a>
 <span class="moduletype">MissingModule</span>  <div class="import">
 imported by:
-    <a href="#app.schemas.transaction">app.schemas.transaction</a>
+    <a href="#app.routers.imports">app.routers.imports</a>
+ &#8226;   <a href="#app.schemas.category">app.schemas.category</a>
+ &#8226;   <a href="#app.schemas.category_keyword">app.schemas.category_keyword</a>
+ &#8226;   <a href="#app.schemas.transaction">app.schemas.transaction</a>
  &#8226;   <a href="#fastapi._compat.shared">fastapi._compat.shared</a>
  &#8226;   <a href="#fastapi._compat.v2">fastapi._compat.v2</a>
  &#8226;   <a href="#fastapi.dependencies.utils">fastapi.dependencies.utils</a>

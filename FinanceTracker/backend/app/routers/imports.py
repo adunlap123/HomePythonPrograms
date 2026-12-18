@@ -6,24 +6,46 @@ from app.services.import_service import (
     import_fidelity_file,
 )
 from datetime import date
+from pydantic import BaseModel, Field
+from fastapi import HTTPException
 
 router = APIRouter(
     prefix="/imports",
     tags=["Imports"]
 )
 
-
 @router.post("/fidelity")
 def import_fidelity(
-        import_start_date: date,
+        request: FidelityImportRequest,
         db: Session = Depends(get_db)
 ):
-
+    valid_accounts = {
+        "ChaseCheck",
+        "ChaseSavings",
+        "ChaseCredit",
+        "ChaseSapphire",
+        "ChaseCot",
+        "HSA"
+    }
+    invalid_accounts = (
+        set(request.accounts) - valid_accounts
+    )
+    if invalid_accounts:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid account selection."
+        )
     result = import_fidelity_file(
         db,
         r"\\192.168.2.20\Documents\Fidelity.xlsx",
-        import_start_date
+        request.import_start_date,
+        selected_sheets=set(request.accounts)
     )
     return result
 
+class FidelityImportRequest(BaseModel):
+    import_start_date: date
+    accounts: list[str] = Field(
+        min_length=1
+    )
 
