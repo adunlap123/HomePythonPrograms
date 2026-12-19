@@ -4,21 +4,27 @@ from fastapi import FastAPI
 from sqlalchemy import func
 from database import Base
 from database import engine
-
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from app.models.transaction import Transaction
 from app.models.category import Category
-
 from app.models.category_keyword import CategoryKeyword
-
 from app.routers.transactions import router as transactions_router
 from app.routers.categories import router as categories_router
 from app.routers.imports import router as imports_router
 from app.routers.dashboard import router as dashboard_router
 from app.routers.category_keywords import router as category_keywords_router
 from app.routers.budget_report import router as budget_report_router
+from app.routers.networth_imports import router as networth_imports_router
+from app.routers.networth_accounts import router as networth_accounts_router
+from app.routers.networth_account_details import router as networth_account_details_router
+from app.routers.networth_history import router as networth_history_router
+from app.routers.networth_transactions import router as networth_transactions_router
+from app.routers.networth_clear_month import router as networth_clear_month_router
+from app.routers.networth_default_workbook import router as networth_default_workbook_router
+# Register Net Worth models before creating database tables.
+from networth_models import NetWorthAccount, NetWorthHolding, NetWorthTransaction
 
 Base.metadata.create_all(bind=engine)
 
@@ -57,7 +63,13 @@ app.include_router(categories_router)
 app.include_router(category_keywords_router)
 app.include_router(dashboard_router)
 app.include_router(budget_report_router)
-
+app.include_router(networth_imports_router)
+app.include_router(networth_accounts_router)
+app.include_router(networth_account_details_router)
+app.include_router(networth_history_router)
+app.include_router(networth_transactions_router)
+app.include_router(networth_clear_month_router)
+app.include_router(networth_default_workbook_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
