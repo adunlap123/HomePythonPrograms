@@ -23,6 +23,7 @@ from app.routers.networth_history import router as networth_history_router
 from app.routers.networth_transactions import router as networth_transactions_router
 from app.routers.networth_clear_month import router as networth_clear_month_router
 from app.routers.networth_default_workbook import router as networth_default_workbook_router
+from app.routers.networth_account_history import router as networth_account_history_router
 # Register Net Worth models before creating database tables.
 from networth_models import NetWorthAccount, NetWorthHolding, NetWorthTransaction
 
@@ -70,6 +71,7 @@ app.include_router(networth_history_router)
 app.include_router(networth_transactions_router)
 app.include_router(networth_clear_month_router)
 app.include_router(networth_default_workbook_router)
+app.include_router(networth_account_history_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

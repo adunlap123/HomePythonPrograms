@@ -30,7 +30,7 @@ function App() {
                 >
 
                     <Tab label="Finance Tracker" id="tracker-tab-0" aria-controls="tracker-panel-0" />
-                    <Tab label="Net Worth Tracker" id="tracker-tab-1" aria-controls="tracker-panel-1" />
+                    <Tab label="NetWorth Tracker" id="tracker-tab-1" aria-controls="tracker-panel-1" />
                 </Tabs>
             </Box>
             <Box

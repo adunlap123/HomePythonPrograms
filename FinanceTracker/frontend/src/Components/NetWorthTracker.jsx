@@ -61,6 +61,9 @@ function NetWorthTracker() {
   const [year, setYear] = useState(new Date().getFullYear());
   const [accounts, setAccounts] = useState([]);
   const [total, setTotal] = useState(0);
+  const [previousAccounts, setPreviousAccounts] = useState(null);
+  const [previousLoading, setPreviousLoading] = useState(false);
+  const [previousError, setPreviousError] = useState("");
   const [loading, setLoading] = useState(false);
   const [reportError, setReportError] = useState("");
   const [history, setHistory] = useState([]);
@@ -79,6 +82,10 @@ function NetWorthTracker() {
   const [transactionDateRange, setTransactionDateRange] = useState(null);
   const [transactionSortModel, setTransactionSortModel] = useState([{ field: "transaction_date", sort: "desc" }]);
   const [selectedAccount, setSelectedAccount] = useState(null);
+  const [accountHistoryYear, setAccountHistoryYear] = useState(new Date().getFullYear());
+  const [accountHistory, setAccountHistory] = useState([]);
+  const [accountHistoryLoading, setAccountHistoryLoading] = useState(false);
+  const [accountHistoryError, setAccountHistoryError] = useState("");
   const [editing, setEditing] = useState(false);
   const [editValues, setEditValues] = useState(null);
   const [saveBusy, setSaveBusy] = useState(false);
@@ -168,9 +175,71 @@ function NetWorthTracker() {
   }, []);
   useEffect(() => { loadAccounts(); }, [loadAccounts]);
   useEffect(() => { loadHistory(); }, [loadHistory]);
+  // Compare the selected month with the immediately preceding calendar month.
+  // Re-fetch when accounts change so an Include in Net Worth edit is reflected.
+  useEffect(() => {
+    const controller = new AbortController();
+    const previousMonth = month === 1 ? 12 : month - 1;
+    const previousYear = month === 1 ? year - 1 : year;
+    setPreviousAccounts(null);
+    setPreviousLoading(true);
+    setPreviousError("");
+    (async () => {
+      try {
+        const response = await fetch(
+          `${API_BASE}/networth/accounts?year=${previousYear}&month=${previousMonth}`,
+          { signal: controller.signal }
+        );
+        if (!response.ok) throw new Error(`Previous month request failed (${response.status}).`);
+        const data = await response.json();
+        if (!controller.signal.aborted) setPreviousAccounts(data);
+      } catch (error) {
+        if (!controller.signal.aborted) setPreviousError(error.message || "Previous month unavailable.");
+      } finally {
+        if (!controller.signal.aborted) setPreviousLoading(false);
+      }
+    })();
+    return () => controller.abort();
+  }, [month, year, accounts]);
   useEffect(() => { loadTransactions(); }, [loadTransactions]);
 
+  const loadAccountHistory = useCallback(async (accountId, historyYear) => {
+    if (!accountId) return;
+    setAccountHistoryLoading(true);
+    setAccountHistoryError("");
+    try {
+      const response = await fetch(`${API_BASE}/networth/accounts/${accountId}/history?year=${historyYear}`);
+      if (!response.ok) throw new Error(`Account history request failed (${response.status}). Check the account history router.`);
+      const result = await response.json();
+      setAccountHistory(Array.isArray(result.months) ? result.months : []);
+    } catch (error) {
+      setAccountHistoryError(error.message || "Unable to load account balance history.");
+      setAccountHistory([]);
+    } finally { setAccountHistoryLoading(false); }
+  }, []);
+  useEffect(() => {
+    if (selectedAccount?.id) loadAccountHistory(selectedAccount.id, accountHistoryYear);
+  }, [selectedAccount?.id, accountHistoryYear, loadAccountHistory]);
+
+  const accountHistoryColumns = [
+    { field: "month_name", headerName: "Month", flex: 1, minWidth: 120 },
+    { field: "balance", headerName: "Account Balance", width: 175, align: "right", headerAlign: "right",
+      renderCell: (p) => p.value == null ? "No snapshot" : currency(p.value) },
+    { field: "monthly_change", headerName: "Monthly Change", width: 170, align: "right", headerAlign: "right",
+      renderCell: (p) => <Box sx={{ width: "100%", textAlign: "right", color: p.value == null ? "#b0bec5" : p.value >= 0 ? "#81c784" : "#ef9a9a" }}>
+        {p.value == null ? "N/A" : currency(p.value)}
+      </Box> },
+    { field: "monthly_change_percent", headerName: "Change %", width: 125, align: "right", headerAlign: "right",
+      renderCell: (p) => <Box sx={{ width: "100%", textAlign: "right", color: p.value == null ? "#b0bec5" : p.value >= 0 ? "#81c784" : "#ef9a9a" }}>
+        {p.value == null ? "N/A" : `${Number(p.value).toFixed(2)}%`}
+      </Box> },
+    { field: "status", headerName: "Status", width: 135,
+      renderCell: (p) => <Typography variant="body2" sx={{ color: p.value === "Snapshot" ? "#81c784" : "#ffcc80" }}>{p.value}</Typography> }
+  ];
+
   const openAccount = (account) => {
+    setAccountHistoryYear(year);
+    setAccountHistory([]);
     setSelectedAccount(account);
     setEditing(false);
     setSaveError("");
@@ -261,6 +330,7 @@ function NetWorthTracker() {
       const updated = await loadAccounts();
       await loadHistory();
       if (!updated) throw new Error("Saved, but refresh failed. Use Refresh Accounts.");
+      await loadAccountHistory(selectedAccount?.id, accountHistoryYear);
       const refreshed = (updated.accounts || []).find((a) => a.id === selectedAccount?.id);
       if (refreshed) setSelectedAccount(refreshed);
       setSelectedDetail(null); setDetailValues(null);
@@ -422,6 +492,42 @@ function NetWorthTracker() {
   };
 
 
+  // Account classification uses account type first and source sheet as a fallback.
+  // Unknown account types are deliberately excluded from these category metrics.
+  const accountCategory = (account) => {
+    const type = String(account.account_type || "").toLowerCase();
+    if (/checking|savings|money market deposit/.test(type)) return "cash";
+    if (/brokerage|investment|401\(?k\)?|403\(?b\)?|ira|roth|retirement|pension|529|education|stock|mutual fund/.test(type)) return "investment";
+    const source = String(account.source_sheet || "").toLowerCase();
+    if (source === "chasepos") return "cash";
+    if (["fidpositions", "mespgavin", "mespgabi", "statefarmira"].includes(source)) return "investment";
+    return "other";
+  };
+  const includedAccounts = accounts.filter((account) => account.include_in_networth);
+  const currentComplete = includedAccounts.length > 0 && includedAccounts.every((account) => account.has_snapshot);
+  const previousIncluded = (previousAccounts?.accounts || []).filter((account) => account.include_in_networth);
+  const previousComplete = previousIncluded.length > 0 && previousIncluded.every((account) => account.has_snapshot);
+  const previousTotal = previousAccounts?.total_net_worth;
+  const canCompare = currentComplete && previousComplete && !previousLoading && !previousError && previousTotal != null;
+  const monthlyChange = canCompare ? total - Number(previousTotal) : null;
+  const monthlyChangePercent = canCompare && Number(previousTotal) !== 0
+    ? (monthlyChange / Math.abs(Number(previousTotal))) * 100 : null;
+  const investmentAccounts = includedAccounts.filter((account) => account.has_snapshot && accountCategory(account) === "investment").length;
+  // Checking & Savings dashboard is sourced strictly from the Chase institution.
+  // Use the original imported institution so user display-name edits do not change the total.
+  const isChase = (account) => String(account.imported_institution || account.institution || "").trim().toLowerCase() === "chase";
+  const cashAccounts = includedAccounts.filter((account) => account.has_snapshot && isChase(account));
+  const cashBalance = cashAccounts.reduce((sum, account) => sum + Number(account.balance || 0), 0);
+  const cashIncomplete = includedAccounts.some((account) => isChase(account) && !account.has_snapshot);
+  const previousMonthName = MONTHS[month === 1 ? 11 : month - 2];
+  const previousMonthYear = month === 1 ? year - 1 : year;
+  const cardStyle = {
+    backgroundColor: "#304253", color: "#ffffff", border: "1px solid #526779",
+    borderRadius: 2, minWidth: 0, height: "100%", boxShadow: "none"
+  };
+  const cardLabelStyle = { color: "#cfd8dc", fontWeight: 600, fontSize: "0.9rem" };
+  const cardValueStyle = { mt: 1, fontSize: { xs: "1.15rem", md: "1.3rem", xl: "1.5rem" }, fontWeight: 700, overflowWrap: "anywhere" };
+
   const investmentColumns = [
     { field: "symbol", headerName: "Symbol", width: 105 },
     { field: "description", headerName: "Description", flex: 1, minWidth: 225 },
@@ -435,7 +541,7 @@ function NetWorthTracker() {
 
   return (
     <Box sx={{ p: 2, backgroundColor: "#1e1e1e", color: "#fff", minHeight: "100vh" }}>
-      <Typography variant="h4" sx={{ mb: 2, color: "#fff", fontWeight: "bold" }}>Net Worth Tracker</Typography>
+      <Typography variant="h4" sx={{ mb: 2, color: "#fff", fontWeight: "bold" }}>NetWorth Tracker</Typography>
       <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2, alignItems: { md: "center" } }}>
         <FormControl size="small" sx={selectStyle}>
           <InputLabel id="report-month-label">Month</InputLabel>
@@ -452,6 +558,47 @@ function NetWorthTracker() {
         <Button variant="outlined" onClick={loadAccounts}>Refresh Accounts</Button>
         <Button variant="contained" onClick={openImport}>Import Fidelity.xlsx</Button>
       </Stack>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: 1.5, mb: 2 }}>
+        <Card sx={cardStyle}>
+          <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
+            <Typography sx={cardLabelStyle}>Net Worth</Typography>
+            <Typography variant="caption" sx={{ color: "#b7cbd9" }}>{MONTHS[month - 1]} {year}</Typography>
+            <Typography sx={cardValueStyle}>{loading ? "Loading..." : reportError ? "Unavailable" : currency(total)}</Typography>
+            {!loading && !reportError && !currentComplete && <Typography variant="caption" sx={{ color: "#ffcc80" }}>Partial: missing snapshots</Typography>}
+          </CardContent>
+        </Card>
+        <Card sx={cardStyle}>
+          <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
+            <Typography sx={cardLabelStyle}>Monthly Change</Typography>
+            <Typography variant="caption" sx={{ color: "#b7cbd9" }}>vs. {previousMonthName} {previousMonthYear}</Typography>
+            <Typography sx={{ ...cardValueStyle, color: monthlyChange == null ? "#cfd8dc" : monthlyChange >= 0 ? "#92e3af" : "#ffabab" }}>
+              {previousLoading || loading ? "Loading..." : monthlyChange == null ? "N/A" : `${monthlyChange > 0 ? "+" : ""}${currency(monthlyChange)}`}
+            </Typography>
+            <Typography variant="caption" sx={{ color: monthlyChangePercent == null ? "#cfd8dc" : monthlyChangePercent >= 0 ? "#92e3af" : "#ffabab" }}>
+              {monthlyChangePercent == null ? "Requires complete consecutive months" : `${monthlyChangePercent > 0 ? "+" : ""}${monthlyChangePercent.toFixed(2)}%`}
+            </Typography>
+          </CardContent>
+        </Card>
+        <Card sx={cardStyle}>
+          <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
+            <Typography sx={cardLabelStyle}>Investment Accounts</Typography>
+            <Typography variant="caption" sx={{ color: "#b7cbd9" }}>{MONTHS[month - 1]} {year}</Typography>
+            <Typography sx={cardValueStyle}>{loading ? "Loading..." : reportError ? "N/A" : investmentAccounts}</Typography>
+            <Typography variant="caption" sx={{ color: "#cfd8dc" }}>Included accounts with snapshots</Typography>
+          </CardContent>
+        </Card>
+        <Card sx={cardStyle}>
+          <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
+            <Typography sx={cardLabelStyle}>Checking &amp; Savings</Typography>
+            <Typography variant="caption" sx={{ color: "#b7cbd9" }}>{MONTHS[month - 1]} {year}</Typography>
+            <Typography sx={cardValueStyle}>{loading ? "Loading..." : reportError ? "N/A" : currency(cashBalance)}</Typography>
+            {cashIncomplete && <Typography variant="caption" sx={{ color: "#ffcc80" }}>Partial: missing cash snapshots</Typography>}
+          </CardContent>
+        </Card>
+      </Box>
+      <Typography variant="caption" sx={{ color: "#b7cbd9", display: "block", mb: 2 }}>
+        Included accounts with available snapshots contribute to totals. Incomplete months are not treated as zero.
+      </Typography>
       <Tabs value={reportTab} onChange={(_, value) => setReportTab(value)}
         aria-label="Net Worth reports" variant="scrollable" scrollButtons="auto"
         sx={{ mb: 2, borderBottom: "1px solid #52606d", minHeight: 48,
@@ -464,13 +611,6 @@ function NetWorthTracker() {
       </Tabs>
       <Box role="tabpanel" id="networth-panel-0" aria-labelledby="networth-tab-0" hidden={reportTab !== 0}>
       {reportError && <Alert severity="error" sx={{ mb: 2 }}>{reportError}</Alert>}
-      <Card sx={{ mb: 2, backgroundColor: "#28323d", color: "#fff" }}>
-        <CardContent>
-          <Typography variant="subtitle1">Net Worth for {MONTHS[month - 1]} {year}</Typography>
-          <Typography variant="h5" fontWeight="bold">{currency(total)}</Typography>
-          <Typography variant="caption" sx={{ color: "#cfd8dc" }}>Only included accounts with snapshots contribute to the total. Missing snapshots are not treated as zero.</Typography>
-        </CardContent>
-      </Card>
       <Typography variant="h6" sx={{ mb: 1 }}>Accounts</Typography>
       <Box sx={{ height: 520, width: "100%" }}>
         <DataGrid rows={accounts} columns={columns} loading={loading} pageSizeOptions={[10, 25, 50]}
@@ -608,6 +748,27 @@ function NetWorthTracker() {
             <Box sx={{ height: 350, width: "100%" }}>
               <DataGrid rows={selectedAccount.investments || []} columns={investmentColumns}
                 pageSizeOptions={[5, 10, 25]} initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }} sx={gridStyle} />
+            </Box>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems={{ sm: "center" }} sx={{ pt: 2 }}>
+              <Typography variant="h6" sx={{ flexGrow: 1 }}>Account Balance History</Typography>
+              <FormControl size="small" sx={selectStyle}>
+                <InputLabel id="account-history-year-label">History Year</InputLabel>
+                <Select labelId="account-history-year-label" label="History Year" value={accountHistoryYear}
+                  onChange={(e) => setAccountHistoryYear(Number(e.target.value))}>
+                  {years.map((y) => <MenuItem value={y} key={y}>{y}</MenuItem>)}
+                </Select>
+              </FormControl>
+              <Button variant="outlined" onClick={() => loadAccountHistory(selectedAccount.id, accountHistoryYear)}>
+                Refresh History
+              </Button>
+            </Stack>
+            <Typography variant="body2" sx={{ color: "#cfd8dc" }}>
+              Missing months show No snapshot. Changes are calculated only between consecutive months with snapshots.
+            </Typography>
+            {accountHistoryError && <Alert severity="error">{accountHistoryError}</Alert>}
+            <Box sx={{ height: 520, width: "100%" }}>
+              <DataGrid rows={accountHistory} columns={accountHistoryColumns} loading={accountHistoryLoading}
+                hideFooter disableRowSelectionOnClick sx={gridStyle} />
             </Box>
           </Stack>}
         </DialogContent>

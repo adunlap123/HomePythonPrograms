@@ -470,16 +470,35 @@ def Fidelity(webpage,driver):
     Pword.send_keys(cred[1])
 
     elementclicker(driver, "//button", "Log in", "innerHTML", 1, False)
-    site = int(input("Manually Login and type a number to continue"))
+    #site = int(input("Manually Login and type a number to continue"))
     time.sleep(5)
     # Submit sent text code button
-    elementclicker(driver, "//button", "Text me the code", "innerHTML", 1, False)
-    site = int(input("Enter in a number to continue"))
-    time.sleep(3)
+    #elementclicker(driver, "//button", "Text me the code", "innerHTML", 1, False)
+    #site = int(input("Enter in a number to continue"))
+    #time.sleep(3)
     elementclicker(driver, "//a[@href]", "Positions ", "innerHTML", 1, True)
     time.sleep(3)
     elementclicker(driver,"//button","posweb-grid_top-download-button pvd-btn btn-anchor posweb-metrics","class",1,True)
-    donelogingin = int(input("Manually hit the download icon and Press 1 when done:  "))
+    print("Opening Fidelity menu...")
+    menu_button = WebDriverWait(driver, 20).until(
+        EC.element_to_be_clickable((
+            By.CSS_SELECTOR,
+            "#posweb-grid_top-kebab_popover-button s-root button"
+        ))
+    )
+    menu_button.click()
+    print("Fidelity menu opened!")
+    print("Looking for Download option...")
+    download_option = WebDriverWait(driver, 20).until(
+        EC.element_to_be_clickable((
+            By.CSS_SELECTOR,
+            "li.kebab-menu-download"
+        ))
+    )
+    download_option.click()
+    print("Download option clicked!")
+    time.sleep(3)
+    #donelogingin = int(input("Manually hit the download icon and Press 1 when done:  "))
     d = datetime.now()
     location = "C:" + "\\" + "Users" + "\\" + "akdsh" + "\\" + "Downloads" + "\\"
     filename = d.strftime("Portfolio_Positions_%b-%d-%Y.csv")
@@ -502,8 +521,6 @@ def Fidelity(webpage,driver):
         if "Download as CSV" in link.get_attribute("innerHTML"):
             link.click()
             break
-
-
 
     donelogingin = int(input("Manually hit the download icon and Press 1 when done:  "))
     d = datetime.now()

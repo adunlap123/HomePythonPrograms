@@ -35,18 +35,14 @@ import TextField from "@mui/material/TextField";
 
 const filterStyle = {
     width: 250,
-    "& .MuiInputLabel-root": {
-        color: "white"
+    "& .MuiInputLabel-root": { color: "text.secondary" },
+    "& .MuiInputLabel-root.Mui-focused": { color: "primary.main" },
+    "& .MuiOutlinedInput-root": { color: "text.primary" },
+    "& .MuiOutlinedInput-notchedOutline": { borderColor: "divider" },
+    "& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline": {
+        borderColor: "text.primary"
     },
-    "& .MuiOutlinedInput-root": {
-        color: "white"
-    },
-    "& .MuiOutlinedInput-notchedOutline": {
-        borderColor: "white"
-    },
-    "& .MuiSvgIcon-root": {
-        color: "white"
-    }
+    "& .MuiSvgIcon-root": { color: "text.primary" }
 };
 const IMPORT_ACCOUNTS = [
     "ChaseCheck",
@@ -535,9 +531,10 @@ function FinanceTracker() {
 
     async function refreshAllData() {
         await loadCategories();
-        await loadTransactions();
+        const updatedTransactions = await loadTransactions();
         await loadDashboard();
         await loadBudgetReport();
+        return updatedTransactions;
     }
 
 
@@ -588,16 +585,16 @@ function FinanceTracker() {
     }
     async function loadTransactions() {
         try {
-            const response =
-                await api.get(
-                    "/transactions/"
-                );
-            setTransactions(
-                response.data
-            );
+            const response = await api.get("/transactions/");
+            const updatedTransactions = Array.isArray(response.data)
+                ? response.data
+                : [];
+            setTransactions(updatedTransactions);
+            return updatedTransactions;
         }
         catch (error) {
-            console.error(error);
+            console.error("Failed to load transactions:", error);
+            throw error;
         }
     }
     async function loadCategories() {
@@ -939,13 +936,13 @@ function FinanceTracker() {
                         }
                     }
                 );
+            const updatedTransactions = await refreshAllData();
+            resetFilters(updatedTransactions);
             alert(
                 `Import Complete\n\n` +
                 `Inserted: ${response.data.inserted}\n` +
                 `Duplicates: ${response.data.duplicates}`
             );
-            await refreshAllData();
-            refreshAllData();
         }
         catch (error) {
             console.error(error);
@@ -968,8 +965,8 @@ function FinanceTracker() {
                 }
             );
             setImportDialogOpen(false);
-            await refreshAllData();
-            resetFilters();
+            const updatedTransactions = await refreshAllData();
+            resetFilters(updatedTransactions);
             alert(
                 `Import Complete\n\n` +
                 `Accounts Selected: ${selectedImportAccounts.length}\n` +
@@ -1036,13 +1033,13 @@ function FinanceTracker() {
                         }
                     }
                 );
+            const updatedTransactions = await refreshAllData();
+            resetFilters(updatedTransactions);
             alert(
                 `Import Complete\n\n` +
                 `Inserted: ${response.data.inserted}\n` +
                 `Duplicates: ${response.data.duplicates}`
             );
-            await refreshAllData();
-            resetFilters();
         }
         catch (error) {
             console.error(error);
@@ -1211,16 +1208,24 @@ function FinanceTracker() {
         });
         setEditOpen(true);
     }
-    function resetFilters() {
+    function resetFilters(updatedTransactions = null) {
         setAccountFilter("");
         setCategoryFilter("");
         setSearchText("");
-        if (sortedTransactionDates.length > 0) {
-            setDateRange([
-                0,
-                Math.max(0, sortedTransactionDates.length - 1)
-            ]);
-        }
+
+        // When called after an import, use the freshly fetched records
+        // rather than the dates captured by the previous React render.
+        const dates = !Array.isArray(updatedTransactions)
+            ? sortedTransactionDates
+            : [...new Set(
+                updatedTransactions
+                    .map(t => t.transaction_date)
+                    .filter(Boolean)
+            )].sort();
+
+        setDateRange(dates.length > 0
+            ? [0, dates.length - 1]
+            : null);
     }
     function openImportDialog() {
         // Default to all six accounts
@@ -1450,13 +1455,13 @@ function FinanceTracker() {
                         width: 160,
                         ml: 2,
                         "& .MuiInputLabel-root": {
-                            color: "white"
+                            color: "text.secondary"
                         },
                         "& .MuiInputBase-input": {
-                            color: "white"
+                            color: "text.primary"
                         },
                         "& .MuiOutlinedInput-notchedOutline": {
-                            borderColor: "white"
+                            borderColor: "divider"
                         }
                     }}
                 />
@@ -1756,9 +1761,9 @@ function FinanceTracker() {
             <Tabs value={reportTab} onChange={(_, tab) => setReportTab(tab)}
                 aria-label="Finance Tracker reports" variant="scrollable" scrollButtons="auto"
                 sx={{ mt: 2, mb: 2, borderBottom: "1px solid #52606d",
-                    "& .MuiTab-root": { color: "#cfd8dc", fontWeight: 700, textTransform: "none", fontSize: "1rem" },
-                    "& .MuiTab-root.Mui-selected": { color: "#90caf9" },
-                    "& .MuiTabs-indicator": { backgroundColor: "#90caf9", height: 3 } }}>
+                    "& .MuiTab-root": { color: "text.secondary", fontWeight: 700, textTransform: "none", fontSize: "1rem" },
+                    "& .MuiTab-root.Mui-selected": { color: "primary.main" },
+                    "& .MuiTabs-indicator": { backgroundColor: "primary.main", height: 3 } }}>
                 <Tab label="Transactions" />
                 <Tab label="Budget Details" />
                 <Tab label="Annual Budget Progress" />
@@ -1773,55 +1778,17 @@ function FinanceTracker() {
                 }}
             >
                 {/* BUDGET VIEW SELECTOR */}
-
-                <FormControl
-                    variant="outlined"
-                    sx={{
-                        width: 200,
-                        m: 0
-                    }}
-                >
-                    <InputLabel
-                        id="budget-view-label"
-                        sx={{
-                            color: "#ffffff",
-                            "&.Mui-focused": {
-                                color: "#90caf9"
-                            }
-                        }}
-                    >
-                        Budget View
-                    </InputLabel>
+                <FormControl variant="outlined" sx={{ ...filterStyle, width: 200, m: 0 }}>
+                    <InputLabel id="budget-view-label">Budget View</InputLabel>
                     <Select
                         labelId="budget-view-label"
                         value={budgetView}
                         label="Budget View"
-                        onChange={(e) =>
-                            setBudgetView(e.target.value)
-                        }
-                        sx={{
-                            height: 56,
-                            color: "#ffffff",
-                            "& .MuiSelect-icon": {
-                                color: "#ffffff"
-                            },
-                            "& .MuiOutlinedInput-notchedOutline": {
-                                borderColor: "#aaaaaa"
-                            },
-                            "&:hover .MuiOutlinedInput-notchedOutline": {
-                                borderColor: "#ffffff"
-                            },
-                            "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                                borderColor: "#90caf9"
-                            }
-                        }}
+                        onChange={(e) => setBudgetView(e.target.value)}
+                        sx={{ height: 56 }}
                     >
-                        <MenuItem value="monthly">
-                            Monthly
-                        </MenuItem>
-                        <MenuItem value="yearly">
-                            Yearly
-                        </MenuItem>
+                        <MenuItem value="monthly">Monthly</MenuItem>
+                        <MenuItem value="yearly">Yearly</MenuItem>
                     </Select>
                 </FormControl>
             </Box>
@@ -1986,13 +1953,13 @@ function FinanceTracker() {
                         width: 200,
                         mb: 2,
                         "& .MuiInputLabel-root": {
-                            color: "white"
+                            color: "text.secondary"
                         },
                         "& .MuiInputBase-input": {
-                            color: "white"
+                            color: "text.primary"
                         },
                         "& .MuiOutlinedInput-notchedOutline": {
-                            borderColor: "white"
+                            borderColor: "divider"
                         }
                     }}
                 />
