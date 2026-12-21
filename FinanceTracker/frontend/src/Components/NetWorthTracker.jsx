@@ -8,7 +8,7 @@ import { DataGrid } from "@mui/x-data-grid";
 
 const API_BASE = "http://127.0.0.1:8000";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const SHEETS = ["FidPositions", "FidTrans", "MESPGavin", "MESPGabi", "StateFarmIRA", "ChasePos"];
+const SHEETS = ["FidPositions", "FidTrans", "MESPGavin", "MESPGabi", "StateFarmIRA", "ChasePos", "HSA"];
 const years = Array.from({ length: 41 }, (_, i) => new Date().getFullYear() - 30 + i);
 const currency = (value) => value == null ? "Not available" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value));
 const number = (value) => value == null ? "" : new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(Number(value));
@@ -500,7 +500,7 @@ function NetWorthTracker() {
     if (/brokerage|investment|401\(?k\)?|403\(?b\)?|ira|roth|retirement|pension|529|education|stock|mutual fund/.test(type)) return "investment";
     const source = String(account.source_sheet || "").toLowerCase();
     if (source === "chasepos") return "cash";
-    if (["fidpositions", "mespgavin", "mespgabi", "statefarmira"].includes(source)) return "investment";
+    if (["fidpositions", "mespgavin", "mespgabi", "statefarmira", "hsa"].includes(source)) return "investment";
     return "other";
   };
   const includedAccounts = accounts.filter((account) => account.include_in_networth);

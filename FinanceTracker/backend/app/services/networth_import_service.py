@@ -9,7 +9,7 @@ from decimal import Decimal, InvalidOperation
 import re
 from openpyxl import load_workbook
 
-SHEETS = ('FidPositions', 'FidTrans', 'MESPGavin', 'MESPGabi', 'StateFarmIRA', 'ChasePos')
+SHEETS = ('FidPositions', 'FidTrans', 'MESPGavin', 'MESPGabi', 'StateFarmIRA', 'ChasePos', 'HSA')
 
 
 def text(value):
@@ -208,6 +208,22 @@ def read_chase(ws, year, month, accounts):
         raise ValueError('ChasePos: no bank account balances found')
 
 
+def read_hsa(ws, year, month, accounts):
+    """Read HSA cash Actual Balance; never use transaction balances."""
+    matches = []
+    for row in ws.iter_rows(min_col=1, max_col=1):
+        cell = row[0]
+        if text(cell.value).casefold() == 'actual balance':
+            value = number(ws.cell(row=cell.row + 1, column=1).value)
+            if value is not None:
+                matches.append(value)
+    if len(matches) != 1:
+        raise ValueError('HSA: expected one Actual Balance followed by a numeric balance')
+    acc = account('Bank of America', 'HSA', 'HSA', 'HSA', kind='HSA')
+    accounts.append(snapshot(acc, year, month, matches[0], 'HSA',
+                             kind='BALANCE', description='Actual Balance'))
+
+
 def parse_networth_workbook(source, snapshot_year, snapshot_month, selected_sheets=None):
     """Extract all records dynamically; does not write to the database.
 
@@ -239,6 +255,8 @@ def parse_networth_workbook(source, snapshot_year, snapshot_month, selected_shee
             read_statefarm(wb['StateFarmIRA'], snapshot_year, snapshot_month, accounts)
         if 'ChasePos' in selected:
             read_chase(wb['ChasePos'], snapshot_year, snapshot_month, accounts)
+        if 'HSA' in selected:
+            read_hsa(wb['HSA'], snapshot_year, snapshot_month, accounts)
         return {'accounts': accounts, 'transactions': transactions}
     finally:
         wb.close()
