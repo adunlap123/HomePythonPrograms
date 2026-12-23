@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from database import get_db
+from auth.auth_dependencies import require_admin
 from datetime import date
 from datetime import datetime
 from app.models.transaction import Transaction
@@ -91,7 +92,7 @@ def update_transaction(
 
     return record
 
-@router.delete("/")
+@router.delete("/", dependencies=[Depends(require_admin)])
 def clear_transactions_list(
         db: Session = Depends(get_db)
 ):

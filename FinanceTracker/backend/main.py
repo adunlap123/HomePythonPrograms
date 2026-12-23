@@ -1,10 +1,13 @@
 import os
 import sys
 from fastapi import FastAPI
+from fastapi import Depends
+from auth.auth_router import router as auth_router
+from auth.auth_dependencies import get_current_user
+from auth.auth_users_router import router as users_router
 from sqlalchemy import func
 from database import Base
 from database import engine
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from app.models.transaction import Transaction
@@ -48,6 +51,9 @@ STATIC_DIR = os.path.join(
 app = FastAPI(
     title="Finance Tracker API"
 )
+app.include_router(auth_router)
+app.include_router(users_router)
+
 app.mount(
     "/assets",
     StaticFiles(
@@ -58,27 +64,63 @@ app.mount(
     ),
     name="assets"
 )
-app.include_router(imports_router)
-app.include_router(transactions_router)
-app.include_router(categories_router)
-app.include_router(category_keywords_router)
-app.include_router(dashboard_router)
-app.include_router(budget_report_router)
-app.include_router(networth_imports_router)
-app.include_router(networth_accounts_router)
-app.include_router(networth_account_details_router)
-app.include_router(networth_history_router)
-app.include_router(networth_transactions_router)
-app.include_router(networth_clear_month_router)
-app.include_router(networth_default_workbook_router)
-app.include_router(networth_account_history_router)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"]
+app.include_router(
+    imports_router,
+    dependencies=[Depends(get_current_user)]
 )
+app.include_router(
+    transactions_router,
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    categories_router,
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    category_keywords_router,
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    dashboard_router,
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    budget_report_router,
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    networth_imports_router,
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    networth_accounts_router,
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    networth_account_details_router,
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    networth_history_router,
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    networth_transactions_router,
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    networth_clear_month_router,
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    networth_default_workbook_router,
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    networth_account_history_router,
+    dependencies=[Depends(get_current_user)]
+)
+
 #
 # React home page
 #

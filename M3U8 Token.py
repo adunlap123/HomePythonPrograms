@@ -182,10 +182,10 @@ def find_url(searchtext):
 groupwatch = 0
 groupwatch = input("Select if you want Morning (1) or Evening (2) or Quick Run Channels (3) Weekend (4) All Channels (5) Radio Stations (6) or any other for Favorite Lineup: ")
 if groupwatch == "1":
-    get_token("Pix 11 New York","https://pix11.com/live/","rendition.m3u8?track=video",15,"w")
-    get_token("KOLR 10 Missouri","https://www.ozarksfirst.com/live-stream/","rendition.m3u8?track=",10,"w")
-    get_token("DC News Now Shennekia Grimshaw","https://www.dcnewsnow.com/dc-news-now-live-stream/","rendition.m3u8?track=",10,"w")
-
+    #get_token("Pix 11 New York","https://pix11.com/live/","rendition.m3u8?track=video",15,"w")
+    #get_token("KOLR 10 Missouri","https://www.ozarksfirst.com/live-stream/","rendition.m3u8?track=",10,"w")
+    #get_token("DC News Now Shennekia Grimshaw","https://www.dcnewsnow.com/dc-news-now-live-stream/","rendition.m3u8?track=",10,"w")
+    get_token("Canal 4 Guadalajara","https://www.youtube.com/watch?v=KqNfD816OEM","playlist",20,"w")
 elif groupwatch == "2":
     get_token("WAVY-TV Norfolk VA","https://www.wavy.com/video-center/live-stream/","rendition.m3u8?track=",15,"w")
     get_token("KRON 4","https://www.kron4.com/watch-kron4-news-online/","rendition.m3u8?track=",20,"w")
@@ -233,6 +233,7 @@ elif groupwatch == "3":
     quick_run("WGCL-TV CBS46 Atlanta", find_url("WGCL"), "a")
     quick_run("WTXF Fox29 Philadelphia", find_url("WTXF"), "a")
     quick_run("Dr Who", find_url("Tubi Doctor Who"), "a")
+    quick_run("Canal 4 Guadalajara", find_url("XHPVE-TDT"), "a")
     quick_run("Canal 6 Mexico City", find_url("XHTDMX-TDT"), "a")
     # Launch VLC
     subprocess.Popen([vlc_path, media_path])

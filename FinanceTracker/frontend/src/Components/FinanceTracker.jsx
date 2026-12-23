@@ -33,17 +33,28 @@ import {
 import { DataGrid } from "@mui/x-data-grid";
 import TextField from "@mui/material/TextField";
 
-const filterStyle = {
-    width: 250,
-    "& .MuiInputLabel-root": { color: "text.secondary" },
-    "& .MuiInputLabel-root.Mui-focused": { color: "primary.main" },
-    "& .MuiOutlinedInput-root": { color: "text.primary" },
-    "& .MuiOutlinedInput-notchedOutline": { borderColor: "divider" },
+// Control colors are scoped to Finance Tracker and adapt to the browser's
+// light/dark appearance even when the parent app's MUI palette is not synced.
+const controlStyle = {
+    "& .MuiInputLabel-root": { color: "var(--ft-muted)" },
+    "& .MuiInputLabel-root.Mui-focused": { color: "var(--ft-accent)" },
+    "& .MuiInputBase-root": { color: "var(--ft-text)" },
+    "& .MuiInputBase-input": { color: "var(--ft-text)" },
+    "& .MuiInputBase-input::placeholder": { color: "var(--ft-muted)", opacity: 1 },
+    "& .MuiOutlinedInput-notchedOutline": { borderColor: "var(--ft-border)" },
     "& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline": {
-        borderColor: "text.primary"
+        borderColor: "var(--ft-text)"
     },
-    "& .MuiSvgIcon-root": { color: "text.primary" }
+    "& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline": {
+        borderColor: "var(--ft-accent)"
+    },
+    "& .MuiSelect-icon": { color: "var(--ft-text)" },
+    "& input[type='date']::-webkit-calendar-picker-indicator": {
+        filter: "var(--ft-date-icon-filter)"
+    }
 };
+const filterStyle = { width: 250, ...controlStyle };
+
 const IMPORT_ACCOUNTS = [
     "ChaseCheck",
     "ChaseSavings",
@@ -53,7 +64,200 @@ const IMPORT_ACCOUNTS = [
     "HSA"
 ];
 
-function FinanceTracker() {
+// Interactive SVG chart: no extra charting package required.
+const PIE_COLORS = [
+    "#1688f7", "#192b9d", "#e76d30", "#720080", "#dd3b9f",
+    "#7650c6", "#e0b900", "#d64151", "#19787d", "#16aa48",
+    "#13c0ec", "#388cf8", "#ff984c", "#b04fc7", "#f064ca",
+    "#b29d05", "#ff746d", "#00cdb0", "#3e9a9d", "#8a59dd"
+];
+const moneyLabel = (value) => Number(value || 0).toLocaleString("en-US", {
+    style: "currency", currency: "USD"
+});
+
+function CategorySpendingPie({ rows, selected, onSelect }) {
+    const total = rows.reduce((sum, row) => sum + row.spent, 0);
+    if (total <= 0) {
+        return <Typography sx={{ p: 3 }}>No categorized spending for this period.</Typography>;
+    }
+
+    const height = Math.max(850, rows.length * 37 + 120);
+    const cx = 520, cy = height / 2, radius = 205;
+    let angle = -Math.PI / 2;
+    const slices = rows.map((row, index) => {
+        const start = angle;
+        const sweep = (row.spent / total) * Math.PI * 2;
+        angle += sweep;
+        const mid = start + sweep / 2;
+        const polar = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+        const [x1, y1] = polar(radius, start);
+        const [x2, y2] = polar(radius, angle);
+        const path = sweep >= Math.PI * 2 - 0.000001
+            ? `M ${cx-radius} ${cy} A ${radius} ${radius} 0 1 1 ${cx+radius} ${cy} A ${radius} ${radius} 0 1 1 ${cx-radius} ${cy} Z`
+            : `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${sweep > Math.PI ? 1 : 0} 1 ${x2} ${y2} Z`;
+        return { ...row, index, path, mid, percent: row.spent / total * 100,
+            color: PIE_COLORS[index % PIE_COLORS.length] };
+    });
+    // Distribute labels into four regions: above, below, left and right.
+    const labelPositions = new Map();
+    const regions = { top: [], bottom: [], left: [], right: [] };
+    slices.forEach(slice => {
+        const sin = Math.sin(slice.mid);
+        const cos = Math.cos(slice.mid);
+        const region = sin < -0.78 ? "top" : sin > 0.78 ? "bottom"
+            : cos < 0 ? "left" : "right";
+        regions[region].push({ slice, sin, cos });
+    });
+    // Limit horizontal callouts to the available width. Extra top/bottom
+    // labels are placed on their nearest side rather than pushed off-screen.
+    for (const region of ["top", "bottom"]) {
+        const items = regions[region].sort((a, b) => Math.abs(a.cos) - Math.abs(b.cos));
+        regions[region] = items.slice(0, 5);
+        items.slice(5).forEach(item => {
+            regions[item.cos < 0 ? "left" : "right"].push(item);
+        });
+    }
+    const spread = (values, min, max, gap) => {
+        const out = values.map(v => Math.max(min, Math.min(max, v)));
+        for (let i = 1; i < out.length; i++) out[i] = Math.max(out[i], out[i - 1] + gap);
+        if (out.length && out[out.length - 1] > max) {
+            out[out.length - 1] = max;
+            for (let i = out.length - 2; i >= 0; i--)
+                out[i] = Math.min(out[i], out[i + 1] - gap);
+        }
+        return out;
+    };
+    for (const region of ["left", "right"]) {
+        const side = region === "left" ? -1 : 1;
+        const items = regions[region].sort((a, b) => a.sin - b.sin);
+        const positions = spread(items.map(item => cy + 330 * item.sin), 55, height - 60, 35);
+        items.forEach((item, i) => {
+            const x = cx + side * (radius + 95 + 25 * (1 - Math.abs(item.sin)));
+            labelPositions.set(item.slice.index, { x, y: positions[i], side, region });
+        });
+    }
+    for (const region of ["top", "bottom"]) {
+        const items = regions[region].sort((a, b) => a.cos - b.cos);
+        const positions = spread(items.map(item => cx + 360 * item.cos), 160, 880, 165);
+        items.forEach((item, i) => {
+            const y = region === "top" ? cy - radius - 125 : cy + radius + 105;
+            labelPositions.set(item.slice.index, {
+                x: positions[i], y, side: 0, region
+            });
+        });
+    }
+    return (
+        <Box sx={{
+            width: "100%", overflowX: "auto",
+            color: "#243247",
+            "@media (prefers-color-scheme: dark)": { color: "#f2f5fa" },
+            "[data-mui-color-scheme='dark'] &": { color: "#f2f5fa" },
+            "[data-mui-color-scheme='light'] &": { color: "#243247" }
+        }}>
+            <svg viewBox={`0 0 1040 ${height}`} role="img"
+                aria-label="Category spending pie chart. Select a slice or label to see budget details."
+                style={{ display: "block", width: "100%", minWidth: 720, maxHeight: 1100 }}>
+                {slices.map(slice => (
+                    <path key={slice.category} d={slice.path} fill={slice.color}
+                        stroke={selected === slice.category ? "#111827" : "#ffffff"}
+                        strokeWidth={selected === slice.category ? 4 : 1}
+                        tabIndex={0} role="button"
+                        aria-label={`${slice.category}, ${moneyLabel(slice.spent)}, ${slice.percent.toFixed(2)} percent`}
+                        style={{ cursor: "pointer", outlineOffset: 2 }}
+                        onClick={() => onSelect(slice.category)}
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault(); onSelect(slice.category);
+                        } }}>
+                        <title>{`${slice.category}: ${moneyLabel(slice.spent)} (${slice.percent.toFixed(2)}%)`}</title>
+                    </path>
+                ))}
+                {slices.map(slice => {
+                    const pos = labelPositions.get(slice.index);
+                    const x0 = cx + (radius + 3) * Math.cos(slice.mid);
+                    const y0 = cy + (radius + 3) * Math.sin(slice.mid);
+                    const x1 = cx + (radius + 22) * Math.cos(slice.mid);
+                    const y1 = cy + (radius + 22) * Math.sin(slice.mid);
+                    const endX = pos.side === 0 ? pos.x : pos.x + (pos.side < 0 ? 8 : -8);
+                    return <g key={`label-${slice.category}`}
+                        onClick={() => onSelect(slice.category)} style={{ cursor: "pointer" }}>
+                        <polyline points={`${x0},${y0} ${x1},${y1} ${endX},${pos.y}`}
+                            fill="none" stroke="#7c8796" strokeWidth="1.2" />
+                        <text x={pos.x} y={pos.y - 4}
+                            textAnchor={pos.side === 0 ? "middle" : pos.side < 0 ? "end" : "start"}
+                            fontSize="13" fontWeight={selected === slice.category ? "800" : "600"}
+                            fill="currentColor">
+                            <tspan x={pos.x}>{slice.category.length > 24 ? `${slice.category.slice(0, 22)}…` : slice.category}</tspan>
+                            <tspan x={pos.x} dy="15">{`${moneyLabel(slice.spent)} (${slice.percent.toFixed(2)}%)`}</tspan>
+                        </text>
+                    </g>;
+                })}
+            </svg>
+        </Box>
+    );
+}
+
+
+function AnnualBudgetLineChart({ rows, year }) {
+    const W = 1100, H = 440, L = 85, R = 35, T = 40, B = 60;
+    const values = rows.flatMap(r => [Number(r.runningBudget) || 0, Number(r.runningNetSpent) || 0]);
+    const minimum = Math.min(0, ...values), maximum = Math.max(0, ...values);
+    const span = Math.max(1, maximum - minimum);
+    const base = Math.pow(10, Math.floor(Math.log10(span / 5)));
+    const step = [1, 2, 5, 10].map(n => n * base).find(n => span / n <= 6) || 10 * base;
+    const lo = Math.floor(minimum / step) * step;
+    const hi = Math.max(step, Math.ceil(maximum / step) * step);
+    const x = i => L + i * (W - L - R) / Math.max(1, rows.length - 1);
+    const y = v => T + (hi - v) * (H - T - B) / (hi - lo);
+    const ticks = Array.from({length: Math.round((hi - lo) / step) + 1}, (_, i) => lo + i * step);
+    const series = [
+        { field: "runningBudget", label: "Running Budget", color: "#166534" },
+        { field: "runningNetSpent", label: "Running Spent", color: "#1688f7" }
+    ];
+    return <Box sx={{
+        mt: 4, p: 2, border: "1px solid", borderColor: "divider", borderRadius: 2,
+        color: "#243247",
+        "@media (prefers-color-scheme: dark)": { color: "#f2f5fa" },
+        "[data-mui-color-scheme='dark'] &": { color: "#f2f5fa" },
+        "[data-mui-color-scheme='light'] &": { color: "#243247" },
+        "& .MuiTypography-root": { color: "inherit" }
+    }}>
+        <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
+            Yearly Budget: Running Budget vs Running Spent ({year})
+        </Typography>
+        <Box sx={{ display: "flex", gap: 3, mb: 1, flexWrap: "wrap" }}>
+            {series.map(line => <Box key={line.field} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <Box sx={{ bgcolor: line.color, width: 13, height: 13, borderRadius: "50%" }} />
+                <Typography variant="body2">{line.label}</Typography>
+            </Box>)}
+        </Box>
+        <Box sx={{ overflowX: "auto" }}>
+            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Running budget versus running spent for ${year}`}
+                style={{ display: "block", width: "100%", minWidth: 620 }}>
+                {ticks.map(t => <g key={t}>
+                    <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#94a3b8" strokeDasharray="3 5" opacity="0.5" />
+                    <text x={L - 10} y={y(t) + 4} textAnchor="end" fill="currentColor" fontSize="13">
+                        {Math.abs(t) >= 1000 ? `${t < 0 ? "-" : ""}$${(Math.abs(t) / 1000).toFixed(1)}K` : moneyLabel(t)}
+                    </text>
+                </g>)}
+                {rows.map((r, i) => <text key={r.id} x={x(i)} y={H - 25} textAnchor="middle"
+                    fill="currentColor" fontSize="13">{r.month.slice(0, 3)}</text>)}
+                {series.map(line => <g key={line.field}>
+                    <polyline fill="none" stroke={line.color} strokeWidth="3.5" strokeLinejoin="round"
+                        points={rows.map((r, i) => `${x(i)},${y(Number(r[line.field]) || 0)}`).join(" ")} />
+                    {rows.map((r, i) => <circle key={r.id} cx={x(i)} cy={y(Number(r[line.field]) || 0)}
+                        r="4.5" fill={line.color} stroke="#ffffff" strokeWidth="1">
+                        <title>{`${r.month}: ${line.label} ${moneyLabel(r[line.field])}`}</title>
+                    </circle>)}
+                </g>)}
+            </svg>
+        </Box>
+        <Typography variant="caption" sx={{ color: "inherit", opacity: 0.85 }}>
+            Running Spent reflects categorized expenses less categorized credits, matching the table.
+        </Typography>
+    </Box>;
+}
+
+function FinanceTracker({ userRole = "user" }) {
     const today = new Date();
     const [selectedMonth, setSelectedMonth] =
         useState(today.getMonth() + 1);
@@ -84,6 +288,59 @@ function FinanceTracker() {
     const [budgetReport, setBudgetReport] =
         useState([]);
     const [reportTab, setReportTab] = useState(0);
+    // Independent multi-column filters for the free DataGrid.
+    const [columnFilters, setColumnFilters] = useState([]);
+    const [columnFilterLogic, setColumnFilterLogic] = useState("and");
+    const filterFields = [
+        { field: "id", label: "ID", kind: "number" },
+        { field: "transaction_date", label: "Date", kind: "date" },
+        { field: "imported_date", label: "Imported", kind: "date" },
+        { field: "account_name", label: "Account", kind: "text" },
+        { field: "description", label: "Description", kind: "text" },
+        { field: "amount", label: "Amount", kind: "number" },
+        { field: "category", label: "Category", kind: "text" },
+        { field: "notes", label: "Notes", kind: "text" }
+    ];
+    const filterOperators = kind => kind === "text"
+        ? [{ value: "contains", label: "Contains" }, { value: "equals", label: "Equals" },
+           { value: "starts", label: "Starts with" }, { value: "notContains", label: "Does not contain" },
+           { value: "empty", label: "Is empty" }, { value: "notEmpty", label: "Is not empty" }]
+        : [{ value: "equals", label: "Equals" }, { value: "gt", label: "Greater than" },
+           { value: "lt", label: "Less than" }, { value: "gte", label: "At least" },
+           { value: "lte", label: "At most" }, { value: "notEquals", label: "Not equal" }];
+    const addColumnFilter = () => setColumnFilters(previous => [
+        ...previous, { id: Date.now() + Math.random(), field: "description", operator: "contains", value: "" }
+    ]);
+    const updateColumnFilter = (id, changes) => setColumnFilters(previous =>
+        previous.map(filter => filter.id === id ? { ...filter, ...changes } : filter));
+    const matchesColumnFilter = (transaction, filter) => {
+        const kind = filterFields.find(item => item.field === filter.field)?.kind || "text";
+        const raw = transaction[filter.field];
+        const text = String(raw ?? "").toLowerCase();
+        const query = String(filter.value ?? "").toLowerCase();
+        if (filter.operator === "empty") return !text.trim();
+        if (filter.operator === "notEmpty") return Boolean(text.trim());
+        if (!query.trim()) return true;
+        if (kind === "text") {
+            if (filter.operator === "contains") return text.includes(query);
+            if (filter.operator === "notContains") return !text.includes(query);
+            if (filter.operator === "starts") return text.startsWith(query);
+            return text === query;
+        }
+        const left = kind === "number" ? Number(raw) : text;
+        const right = kind === "number" ? Number(filter.value) : query;
+        if (kind === "number" && (!Number.isFinite(left) || !Number.isFinite(right))) return false;
+        switch (filter.operator) {
+            case "equals": return left === right;
+            case "notEquals": return left !== right;
+            case "gt": return left > right;
+            case "gte": return left >= right;
+            case "lt": return left < right;
+            case "lte": return left <= right;
+            default: return true;
+        }
+    };
+
     const [duplicateCount, setDuplicateCount] =
         useState(1);
     const [categoryManagerOpen,
@@ -414,6 +671,21 @@ function FinanceTracker() {
         budgetView === "monthly"
         ? monthlyColumns
         : yearlyColumns;
+    const [selectedPieCategory, setSelectedPieCategory] = useState(null);
+    const pieRows = useMemo(() => budgetReport
+        .map(row => ({
+            category: row.category,
+            budget: Number(budgetView === "monthly" ? row.budget : row.yearly_budget) || 0,
+            added: Number(budgetView === "monthly" ? row.added : row.yearly_added) || 0,
+            spent: Number(budgetView === "monthly" ? row.spent : row.yearly_spent) || 0,
+            remaining: Number(budgetView === "monthly" ? row.remaining : row.yearly_remaining) || 0,
+            percent: Number(budgetView === "monthly" ? row.percent_used : row.yearly_percent) || 0
+        }))
+        .filter(row => row.spent > 0)
+        .sort((a, b) => b.spent - a.spent), [budgetReport, budgetView]);
+    const selectedPieRow = pieRows.find(row => row.category === selectedPieCategory)
+        || pieRows[0] || null;
+
 
     const [importStartDate, setImportStartDate] =
         useState(() => {
@@ -573,7 +845,7 @@ function FinanceTracker() {
     }
     async function loadDashboard() {
         const response =
-            await api.get("/dashboard", {
+            await api.get("/dashboard/", {
                 params: {
                 year: selectedYear,
                 month: selectedMonth
@@ -600,7 +872,7 @@ function FinanceTracker() {
     async function loadCategories() {
         const response =
             await api.get(
-                "/categories"
+                "/categories/"
             );
         const sorted =
             [...response.data]
@@ -751,7 +1023,7 @@ function FinanceTracker() {
             }
             else {
                 const response = await api.post(
-                    "/categories",
+                    "/categories/",
                     {
                         name: selectedCategory.name,
                         budget: selectedCategory.budget,
@@ -983,6 +1255,10 @@ function FinanceTracker() {
         }
     }
     async function clearTransactions() {
+        if (userRole !== "admin") {
+            alert("Administrator privileges required.");
+            return;
+        }
 
         const confirmed =
             window.confirm(
@@ -1081,7 +1357,7 @@ function FinanceTracker() {
     async function loadBudgetReport() {
         const response =
             await api.get(
-                "/budget-report",
+                "/budget-report/",
                 {
                     params: {
                         year: selectedYear,
@@ -1292,7 +1568,7 @@ function FinanceTracker() {
             c => c.name
         );
 
-    const filteredTransactions =
+    const baseFilteredTransactions =
     transactions.filter(t => {
         const accountMatch =
             !accountFilter ||
@@ -1329,6 +1605,13 @@ function FinanceTracker() {
             dateMatch
         );
     });
+
+    const activeColumnFilters = columnFilters.filter(filter =>
+        filter.operator === "empty" || filter.operator === "notEmpty" || String(filter.value).trim() !== "");
+    const filteredTransactions = baseFilteredTransactions.filter(transaction =>
+        activeColumnFilters.length === 0 || (columnFilterLogic === "and"
+            ? activeColumnFilters.every(filter => matchesColumnFilter(transaction, filter))
+            : activeColumnFilters.some(filter => matchesColumnFilter(transaction, filter))));
 
     const totalFilteredAmount =
         filteredTransactions.reduce(
@@ -1424,7 +1707,30 @@ function FinanceTracker() {
         totalBudget - totalSpent;
 
     return (
-        <Box sx={{ p: 2 }}>
+        <Box sx={{
+            p: 2,
+            // Explicit contrast for controls even when the parent MUI theme is out of sync.
+            "& .ft-control .MuiInputBase-root, & .ft-control .MuiInputBase-input, & .ft-control .MuiSelect-icon, & .ft-slider .MuiSlider-markLabel": {
+                color: "#202633 !important"
+            },
+            "& .ft-control .MuiInputLabel-root, & .ft-inactive-tab": {
+                color: "#465365 !important"
+            },
+            "& .ft-control .MuiOutlinedInput-notchedOutline": {
+                borderColor: "#68778a !important"
+            },
+            "& .MuiTab-root:not(.Mui-selected)": { color: "#465365 !important" },
+            "@media (prefers-color-scheme: dark)": {
+                "& .ft-control .MuiInputBase-root, & .ft-control .MuiInputBase-input, & .ft-control .MuiSelect-icon, & .ft-slider .MuiSlider-markLabel": {
+                    color: "#f1f5fa !important"
+                },
+                "& .ft-control .MuiInputLabel-root": { color: "#c0cad7 !important" },
+                "& .ft-control .MuiOutlinedInput-notchedOutline": {
+                    borderColor: "#8998ab !important"
+                },
+                "& .MuiTab-root:not(.Mui-selected)": { color: "#c0cad7 !important" }
+            }
+        }}>
             <Typography variant="h4">
                 Finance Tracker
             </Typography>
@@ -1436,13 +1742,14 @@ function FinanceTracker() {
                     mb: 2
                 }}
             >
-                Version 1.3
+                Version 1.4
             </Typography>
             <Tooltip
                 title="Transactions will not be imported prior to this date"
             >
                 <TextField
                     type="date"
+                    className="ft-control"
                     label="Import Start Date"
                     InputLabelProps={{
                         shrink: true
@@ -1451,19 +1758,7 @@ function FinanceTracker() {
                     onChange={(e) =>
                         setImportStartDate(e.target.value)
                     }
-                    sx={{
-                        width: 160,
-                        ml: 2,
-                        "& .MuiInputLabel-root": {
-                            color: "text.secondary"
-                        },
-                        "& .MuiInputBase-input": {
-                            color: "text.primary"
-                        },
-                        "& .MuiOutlinedInput-notchedOutline": {
-                            borderColor: "divider"
-                        }
-                    }}
+                    sx={{ ...controlStyle, width: 160, ml: 2 }}
                 />
             </Tooltip>
             <Button
@@ -1490,6 +1785,7 @@ function FinanceTracker() {
                 >
                 Add Transaction
             </Button>
+              {userRole === "admin" && (
             <Button
                 variant="contained"
                 color="error"
@@ -1497,6 +1793,7 @@ function FinanceTracker() {
             >
                 Clear Transactions
             </Button>
+              )}
 
 
             <Tooltip
@@ -1554,7 +1851,8 @@ function FinanceTracker() {
             variant="subtitle2"
             sx={{
                 fontWeight: "bold",
-                mb: 1
+                mb: 1,
+                color: "var(--ft-muted)"
             }}
         >
             Month: {monthNames[Number(selectedMonth) - 1]}
@@ -1578,6 +1876,7 @@ function FinanceTracker() {
             valueLabelFormat={(value) =>
                 monthNames[value - 1]
             }
+            className="ft-slider"
             aria-label="Select month"
         />
     </Box>
@@ -1592,7 +1891,8 @@ function FinanceTracker() {
             variant="subtitle2"
             sx={{
                 fontWeight: "bold",
-                mb: 1
+                mb: 1,
+                color: "var(--ft-muted)"
             }}
         >
             Year: {selectedYear}
@@ -1619,6 +1919,7 @@ function FinanceTracker() {
             )}
             valueLabelDisplay="auto"
             valueLabelFormat={(value) => String(value)}
+            className="ft-slider"
             aria-label="Select year"
         />
     </Box>
@@ -1758,13 +2059,38 @@ function FinanceTracker() {
 
 
 
-            <Tabs value={reportTab} onChange={(_, tab) => setReportTab(tab)}
-                aria-label="Finance Tracker reports" variant="scrollable" scrollButtons="auto"
-                sx={{ mt: 2, mb: 2, borderBottom: "1px solid #52606d",
-                    "& .MuiTab-root": { color: "text.secondary", fontWeight: 700, textTransform: "none", fontSize: "1rem" },
-                    "& .MuiTab-root.Mui-selected": { color: "primary.main" },
-                    "& .MuiTabs-indicator": { backgroundColor: "primary.main", height: 3 } }}>
-                <Tab label="Transactions" />
+                          <Tabs value={reportTab} onChange={(_, tab) => setReportTab(tab)}
+                  aria-label="Finance Tracker reports" variant="scrollable" scrollButtons="auto"
+                  sx={{
+                      mt: 2,
+                      mb: 2,
+                      borderBottom: "1px solid #64748b",
+                      "& .MuiTab-root": {
+                          color: "#475569",
+                          fontWeight: 700,
+                          textTransform: "none",
+                          fontSize: "1rem"
+                      },
+                      "& .MuiTab-root.Mui-selected": {
+                          color: "#1565c0 !important",
+                          borderBottom: "4px solid #2196f3"
+                      },
+                      "& .MuiTabs-indicator": {
+                          backgroundColor: "#2196f3 !important",
+                          height: 4,
+                          display: "block !important",
+                          visibility: "visible !important"
+                      },
+                      "@media (prefers-color-scheme: dark)": {
+                          "& .MuiTab-root:not(.Mui-selected)": { color: "#c0cad7 !important" },
+                          "& .MuiTab-root.Mui-selected": { color: "#64b5f6 !important" }
+                      },
+                      "[data-mui-color-scheme='dark'] &": {
+                          "& .MuiTab-root:not(.Mui-selected)": { color: "#c0cad7 !important" },
+                          "& .MuiTab-root.Mui-selected": { color: "#64b5f6 !important" }
+                      }
+                  }}>
+<Tab label="Transactions" />
                 <Tab label="Budget Details" />
                 <Tab label="Annual Budget Progress" />
             </Tabs>
@@ -1778,7 +2104,7 @@ function FinanceTracker() {
                 }}
             >
                 {/* BUDGET VIEW SELECTOR */}
-                <FormControl variant="outlined" sx={{ ...filterStyle, width: 200, m: 0 }}>
+                <FormControl className="ft-control" variant="outlined" sx={{ ...filterStyle, width: 200, m: 0 }}>
                     <InputLabel id="budget-view-label">Budget View</InputLabel>
                     <Select
                         labelId="budget-view-label"
@@ -1863,6 +2189,44 @@ function FinanceTracker() {
 
                         />
                     </Box>
+                    <Box sx={{ mt: 4, p: 2, border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
+                        <Typography variant="h5" sx={{ mb: 1 }}>
+                            Category Spending Breakdown ({budgetView === "monthly" ? "Monthly" : "Yearly"})
+                        </Typography>
+                        <Typography variant="body2" sx={{
+                            mb: 2, color: "#45556b",
+                            "@media (prefers-color-scheme: dark)": { color: "#d6deea" }
+                        }}>
+                            Each slice shows its share of total categorized spending. Click a slice or its label for details.
+                        </Typography>
+                        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, alignItems: "flex-start" }}>
+                            <Box sx={{ flex: "1 1 660px", minWidth: 0 }}>
+                                <CategorySpendingPie rows={pieRows} selected={selectedPieRow?.category}
+                                    onSelect={setSelectedPieCategory} />
+                            </Box>
+                            <Box sx={{ flex: "1 1 240px", maxWidth: 340, p: 2,
+                                borderRadius: 2, bgcolor: "#ffffff", color: "#263445",
+                                border: "1px solid #cbd5e1" }}>
+                                <Typography variant="h6" sx={{ mb: 2, color: "#263445" }}>Selected Category</Typography>
+                                {selectedPieRow ? <>
+                                    <Typography sx={{ fontWeight: "bold", mb: 2 }}>{selectedPieRow.category}</Typography>
+                                    {[
+                                        ["Budget", moneyLabel(selectedPieRow.budget)],
+                                        ["Added", moneyLabel(selectedPieRow.added)],
+                                        ["Spent", moneyLabel(selectedPieRow.spent)],
+                                        ["Left", moneyLabel(selectedPieRow.remaining)],
+                                        ["% Used", `${selectedPieRow.percent.toFixed(1)}%`]
+                                    ].map(([label, value]) => (
+                                        <Box key={label} sx={{ display: "flex", justifyContent: "space-between", gap: 2,
+                                            py: 1, borderBottom: "1px solid", borderColor: "divider" }}>
+                                            <Typography>{label}</Typography>
+                                            <Typography sx={{ fontWeight: 700 }}>{value}</Typography>
+                                        </Box>
+                                    ))}
+                                </> : <Typography>No spending in this period.</Typography>}
+                            </Box>
+                        </Box>
+                    </Box>
                 </Box>
                 )
             }
@@ -1876,7 +2240,7 @@ function FinanceTracker() {
                     mb: 2
                 }}
             >
-                <FormControl
+                <FormControl className="ft-control"
                     sx={filterStyle}>
                     <InputLabel>
                         Account
@@ -1915,7 +2279,7 @@ function FinanceTracker() {
                     </Select>
 
                 </FormControl>
-                <FormControl sx={filterStyle}>
+                <FormControl className="ft-control" sx={filterStyle}>
                     <InputLabel>
                         Category
                     </InputLabel>
@@ -1944,29 +2308,19 @@ function FinanceTracker() {
                     </Select>
                 </FormControl>
                 <TextField
+                    className="ft-control"
                     label="Search Description"
                     value={searchText}
                     onChange={(e) =>
                         setSearchText(e.target.value)
                     }
-                    sx={{
-                        width: 200,
-                        mb: 2,
-                        "& .MuiInputLabel-root": {
-                            color: "text.secondary"
-                        },
-                        "& .MuiInputBase-input": {
-                            color: "text.primary"
-                        },
-                        "& .MuiOutlinedInput-notchedOutline": {
-                            borderColor: "divider"
-                        }
-                    }}
+                    sx={{ ...controlStyle, width: 200, mb: 2 }}
                 />
                 <Box
                     sx={{
                         width: 220,
-                        ml: 2
+                        ml: 2,
+                        color: "var(--ft-text)"
                     }}
                 >
                     <Typography>
@@ -3011,12 +3365,93 @@ function FinanceTracker() {
                             }}
                         />
                     </Box>
+                    <AnnualBudgetLineChart rows={annualProgressRows} year={selectedYear} />
                 </Box>
             )}
 
 
 
             <Box role="tabpanel" aria-label="Transactions" sx={{ display: reportTab === 0 ? "block" : "none" }}>
+                <Box sx={{
+                    mb: 2, p: 2, border: "1px solid #94a3b8", borderRadius: 2,
+                    color: "#243247",
+                    "& .MuiInputLabel-root": { color: "#475569 !important" },
+                    "& .MuiInputBase-root, & .MuiInputBase-input, & .MuiSelect-icon": {
+                        color: "#243247 !important"
+                    },
+                    "& .MuiOutlinedInput-notchedOutline": { borderColor: "#64748b !important" },
+                    "& .MuiTypography-root": { color: "inherit" },
+                    "@media (prefers-color-scheme: dark)": {
+                        color: "#f2f5fa",
+                        "& .MuiInputLabel-root": { color: "#cbd5e1 !important" },
+                        "& .MuiInputBase-root, & .MuiInputBase-input, & .MuiSelect-icon": {
+                            color: "#f2f5fa !important"
+                        },
+                        "& .MuiOutlinedInput-notchedOutline": { borderColor: "#94a3b8 !important" }
+                    },
+                    "[data-mui-color-scheme='dark'] &": {
+                        color: "#f2f5fa",
+                        "& .MuiInputLabel-root": { color: "#cbd5e1 !important" },
+                        "& .MuiInputBase-root, & .MuiInputBase-input, & .MuiSelect-icon": {
+                            color: "#f2f5fa !important"
+                        },
+                        "& .MuiOutlinedInput-notchedOutline": { borderColor: "#94a3b8 !important" }
+                    },
+                    "[data-mui-color-scheme='light'] &": {
+                        color: "#243247",
+                        "& .MuiInputLabel-root": { color: "#475569 !important" },
+                        "& .MuiInputBase-root, & .MuiInputBase-input, & .MuiSelect-icon": {
+                            color: "#243247 !important"
+                        }
+                    }
+                }}>
+                    <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap", mb: columnFilters.length ? 2 : 0 }}>
+                        <Button variant="contained" onClick={addColumnFilter}>Add Column Filter</Button>
+                        <FormControl size="small" sx={{ minWidth: 120 }}>
+                            <InputLabel>Match</InputLabel>
+                            <Select value={columnFilterLogic} label="Match"
+                                onChange={e => setColumnFilterLogic(e.target.value)}>
+                                <MenuItem value="and">All (AND)</MenuItem>
+                                <MenuItem value="or">Any (OR)</MenuItem>
+                            </Select>
+                        </FormControl>
+                        <Button variant="outlined" disabled={!columnFilters.length}
+                            onClick={() => setColumnFilters([])}>Clear Column Filters</Button>
+                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                            {activeColumnFilters.length} active column filter(s)
+                        </Typography>
+                    </Box>
+                    {columnFilters.map(filter => {
+                        const field = filterFields.find(item => item.field === filter.field) || filterFields[4];
+                        const noValue = filter.operator === "empty" || filter.operator === "notEmpty";
+                        return <Box key={filter.id} sx={{ display: "flex", gap: 1, flexWrap: "wrap", mb: 1, alignItems: "center" }}>
+                            <FormControl size="small" sx={{ minWidth: 160 }}>
+                                <InputLabel>Column</InputLabel>
+                                <Select label="Column" value={filter.field} onChange={e => {
+                                    const selected = filterFields.find(item => item.field === e.target.value);
+                                    updateColumnFilter(filter.id, { field: e.target.value,
+                                        operator: selected.kind === "text" ? "contains" : "equals", value: "" });
+                                }}>
+                                    {filterFields.map(item => <MenuItem key={item.field} value={item.field}>{item.label}</MenuItem>)}
+                                </Select>
+                            </FormControl>
+                            <FormControl size="small" sx={{ minWidth: 165 }}>
+                                <InputLabel>Condition</InputLabel>
+                                <Select label="Condition" value={filter.operator}
+                                    onChange={e => updateColumnFilter(filter.id, { operator: e.target.value })}>
+                                    {filterOperators(field.kind).map(item => <MenuItem key={item.value} value={item.value}>{item.label}</MenuItem>)}
+                                </Select>
+                            </FormControl>
+                            {!noValue && <TextField size="small" label="Value"
+                                type={field.kind === "number" ? "number" : field.kind === "date" ? "date" : "text"}
+                                InputLabelProps={field.kind === "date" ? { shrink: true } : undefined}
+                                value={filter.value} onChange={e => updateColumnFilter(filter.id, { value: e.target.value })}
+                                sx={{ minWidth: 180 }} />}
+                            <Button color="error" variant="outlined" onClick={() =>
+                                setColumnFilters(previous => previous.filter(item => item.id !== filter.id))}>Remove</Button>
+                        </Box>;
+                    })}
+                </Box>
             <div
                 style={{
                     height: 750

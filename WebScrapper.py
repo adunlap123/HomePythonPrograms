@@ -9,7 +9,6 @@ import customtkinter
 from adodbapi.apibase import cvtString
 from openpyxl import load_workbook
 from selenium import webdriver
-#from pystealth import PyStealth
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import Select
 from selenium.webdriver.support.ui import WebDriverWait
@@ -21,7 +20,7 @@ from selenium.webdriver.common.keys import Keys
 from datetime import date
 from datetime import datetime
 from selenium.webdriver.chrome.service import Service
-#from selenium_stealth import stealth
+
 
 file = "Fidelity.xlsx"
 filelocation = "\\" + "\\" + "192.168.2.20" + "\\Documents\\"
@@ -42,7 +41,7 @@ def GUIView():
     label = customtkinter.CTkLabel(master = frame, text ="WebScrapper for Banking Information",font=("Roboto",24))
     label.pack(pady=12, padx=10)
 
-    Listing = ["Chase and BoA","Chase Bank", "BOA Cotina", "HSA BOA", "Chase Cotina", "Fidelity","State Farm IRA","Principal","MESP 529","Old National"]
+    Listing = ["Chase Bank", "Chase Cotina","HSA BOA", "Old National", "Fidelity","State Farm IRA","MESP 529","BOA Cotina"]
     #Listing = ["Chase and BoA", "Chase Bank", "BOA Cotina", "HSA BOA", "Chase Cotina", "Fidelity", "State Farm IRA", "Principal", "MESP 529", "End of Month Pull", "Barclay Old Navy", "Target", "Kohls", "JCPenny"]
     optionmenu_1 = customtkinter.CTkOptionMenu(master = frame, values=Listing, font=("Roboto",30))
     optionmenu_1.pack(pady=12, padx=10)
@@ -225,25 +224,7 @@ def process_workbook(filename, sheetname):
     ws.paste
     wb.save
     xl.Application.Quit()
-#def engagestealth():
-#    options = Options()
-#    options.add_argument("start-maximized")
-#    options.add_experimental_option("excludeSwitches", ["enable-automation"])
-#    options.add_experimental_option('useAutomationExtension', False)
-#    s = Service(
-#        #Homeenv + '.wdm\\drivers\\chromedriver\\win64\\120.0.6099.109\\chromedriver-win32\\chromedriver.exe')
-#        Homeenv + '.wdm\\drivers\\chromedriver\\win64\\136.0.7103.92\\chromedriver-win64\\chromedriver.exe')
-#    driver = webdriver.Chrome(service=s, options=options)
-#    # Selenium Stealth settings
-#    stealth(driver,
-#            languages=["en-US", "en"],
-#            vendor="Google Inc.",
-#            platform="Win32",
-#            webgl_vendor="Intel Inc.",
-#            renderer="Intel Iris OpenGL Engine",
-#            fix_hairline=True,
-#            )
-#    return driver
+
 def chase(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -441,13 +422,7 @@ def HSA(webpage,driver):
     SubmitButton.click()
     print(driver.title)
     time.sleep(2)
-    # Switch over to Popup frame in order to close it frame EV1Popup is the ID of the frame
-    #driver.switch_to.frame("Ev1Popup")
-    #print(driver.title)
-    #mylnk = driver.find_element("id", "ctl00_TitlePlace_imgClose")
-    #mylnk.click()
-    #time.sleep(3)
-    # Switch back to regular window
+
     site = input("Enter in a number to continue after clearing popup menu")
 
     driver.switch_to.window(driver.window_handles[0])
@@ -456,7 +431,6 @@ def HSA(webpage,driver):
     src_elem = driver.find_element("id", "ctl00_ctl00_ctl00_ctl00_ctl00_PageContent_Body_Body_Body_RightPanel_btnExport_panel")
     copynpaste(src_elem, 'HSA')
 def Fidelity(webpage,driver):
-
     # Open chosen webpage
     driver.get(webpage)
     time.sleep(6)
@@ -735,34 +709,6 @@ def StateFarmIRA(webpage,driver):
             print("found link")
             copynpaste(link, 'StateFarmIRA')
             break
-def Principal(webpage,driver):
-    # Open chosen webpage
-    driver.get(webpage)
-    time.sleep(3)
-    #elementclicker(driver, "//a[@href]", "Log in", "innerHTML", 1, False)
-    time.sleep(3)
-    print(webpage)
-    print(driver.title)
-    LoginName = driver.find_element("id", "input28")
-    LoginName.clear()
-    cred = credretrieve("Principal", filelocation + file)
-    LoginName.send_keys(cred[0])
-    elementclicker(driver,"//input","button button-primary","class",1,True)
-    time.sleep(3)
-    Pword = driver.find_element("id", "input62")
-    Pword.clear()
-    Pword.send_keys(cred[1])
-    elementclicker(driver,"//input","button button-primary","class",1,True)
-    time.sleep(2)
-    site = int(input("Press 1 after entering in the 2 factor code: "))
-    # I had to manually do this one to find a link that I can issue the screen copy command against
-    link = elementselector(driver, "//*", "Link a new account", "innerHTML")
-    copynpaste(link, '401KCotina')
-    driver.get("https://secure05.principal.com/RetirementServiceCenter/memberview?page_name=accounthistorysummary&contract_num=370154&id_num=uJ9EcXgqUTOxy4_7ZDqOjg==")
-    time.sleep(5)
-    link = elementselector(driver, "//*", "Account history", "innerHTML")
-    copynpaste(link, '401CoContrib')
-    elementclicker(driver, "//a[@href]", "Log out", "innerHTML", 1, True)
 def MESP(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -878,22 +824,10 @@ def main(s):
         # Create Webdriver
         driver = webdriver.Chrome(service=service, options=options)
         StateFarmIRA("https://www.statefarm.com/finances", driver)
-    elif s == "Principal":
-        # Create Webdriver
-        driver = webdriver.Chrome(service=service, options=options)
-        #driver = engagestealth()
-
-        Principal("https://accounts.principal.com/app/bookmark/0oadm2qe1orihoKba5d7/login", driver)
-        #Principal("https://www.principal.com/", driver)
     elif s == "MESP 529":
         # Create Webdriver
         driver = webdriver.Chrome(service=service, options=options)
         MESP("https://www.michigan-529.com/midtpl/auth/ll.cs", driver)
-    elif s == "Chase and BoA":
-        driver = webdriver.Chrome(service=service, options=options)
-        chase("https://www.chase.com/", driver)
-        driver = webdriver.Chrome(service=service, options=options)
-        BOA("https://www.bankofamerica.com/", driver)
     elif s == "End of Month Pull":
         #Fidelity
         driver = webdriver.Chrome(options=options)

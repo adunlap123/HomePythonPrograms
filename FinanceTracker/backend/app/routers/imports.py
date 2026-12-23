@@ -8,11 +8,18 @@ from app.services.import_service import (
 from datetime import date
 from pydantic import BaseModel, Field
 from fastapi import HTTPException
+import os
 
 router = APIRouter(
     prefix="/imports",
     tags=["Imports"]
 )
+
+class FidelityImportRequest(BaseModel):
+    import_start_date: date
+    accounts: list[str] = Field(
+        min_length=1
+    )
 
 @router.post("/fidelity")
 def import_fidelity(
@@ -37,15 +44,14 @@ def import_fidelity(
         )
     result = import_fidelity_file(
         db,
-        r"\\192.168.2.20\Documents\Fidelity.xlsx",
+        os.getenv(
+        "FINANCE_WORKBOOK_PATH",
+        r"\\192.168.2.20\Documents\Fidelity.xlsx"
+        ),
         request.import_start_date,
         selected_sheets=set(request.accounts)
     )
     return result
 
-class FidelityImportRequest(BaseModel):
-    import_start_date: date
-    accounts: list[str] = Field(
-        min_length=1
-    )
+
 

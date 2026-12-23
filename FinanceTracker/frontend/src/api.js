@@ -1,5 +1,26 @@
 import axios from "axios";
 
-export default axios.create({
-  baseURL: "http://127.0.0.1:8000"
+const api = axios.create({
+  baseURL: window.location.origin,
+  withCredentials: true,
 });
+
+let csrfToken = null;
+
+export function getCsrfToken() {
+  return csrfToken;
+}
+
+export function setCsrfToken(token) {
+  csrfToken = token || null;
+}
+
+api.interceptors.request.use((config) => {
+  const method = (config.method || "get").toLowerCase();
+  if (!["get", "head", "options"].includes(method) && csrfToken) {
+    config.headers.set("X-CSRF-Token", csrfToken);
+  }
+  return config;
+});
+
+export default api;

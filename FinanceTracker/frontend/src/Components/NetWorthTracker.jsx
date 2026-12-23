@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getCsrfToken } from "../api";
 import {
   Alert, Box, Button, Card, CardContent, Checkbox, Dialog, DialogActions,
   DialogContent, DialogTitle, FormControl, FormControlLabel, InputLabel,
@@ -6,7 +7,18 @@ import {
 } from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
 
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = window.location.origin;
+// Keep the existing Fetch response handling, but attach the session CSRF token
+// to every state-changing request. Cookies remain managed by the browser.
+function authenticatedFetch(url, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
+  const headers = new Headers(options.headers || {});
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const token = getCsrfToken();
+    if (token) headers.set("X-CSRF-Token", token);
+  }
+  return fetch(url, { ...options, credentials: "same-origin", headers });
+}
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const SHEETS = ["FidPositions", "FidTrans", "MESPGavin", "MESPGabi", "StateFarmIRA", "ChasePos", "HSA"];
 const years = Array.from({ length: 41 }, (_, i) => new Date().getFullYear() - 30 + i);
@@ -110,7 +122,7 @@ function NetWorthTracker() {
     setLoading(true);
     setReportError("");
     try {
-      const response = await fetch(`${API_BASE}/networth/accounts?year=${year}&month=${month}`);
+      const response = await authenticatedFetch(`${API_BASE}/networth/accounts?year=${year}&month=${month}`);
       if (!response.ok) throw new Error(`Accounts request failed (${response.status}).`);
       const data = await response.json();
       setAccounts(Array.isArray(data.accounts) ? data.accounts : []);
@@ -126,7 +138,7 @@ function NetWorthTracker() {
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true); setHistoryError("");
     try {
-      const response = await fetch(`${API_BASE}/networth/history?year=${year}`);
+      const response = await authenticatedFetch(`${API_BASE}/networth/history?year=${year}`);
       if (!response.ok) throw new Error(`History request failed (${response.status}).`);
       const result = await response.json();
       setHistory(Array.isArray(result.months) ? result.months : []);
@@ -139,7 +151,7 @@ function NetWorthTracker() {
     setClearError("");
     setClearBusy(true);
     try {
-      const response = await fetch(`${API_BASE}/networth/months/${row.year}/${row.month}/clear-preview`);
+      const response = await authenticatedFetch(`${API_BASE}/networth/months/${row.year}/${row.month}/clear-preview`);
       if (!response.ok) throw new Error(`Unable to preview deletion (${response.status}).`);
       setClearPreview(await response.json());
     } catch (error) { setClearError(error.message || "Unable to preview deletion."); }
@@ -150,7 +162,7 @@ function NetWorthTracker() {
     setClearBusy(true); setClearError("");
     try {
       const { year: targetYear, month: targetMonth } = clearTarget;
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${API_BASE}/networth/months/${targetYear}/${targetMonth}/snapshots?confirm=${encodeURIComponent(clearPreview.confirmation_token)}`,
         { method: "DELETE" }
       );
@@ -166,7 +178,7 @@ function NetWorthTracker() {
   const loadTransactions = useCallback(async () => {
     setTransactionsLoading(true); setTransactionsError("");
     try {
-      const response = await fetch(`${API_BASE}/networth/transactions`);
+      const response = await authenticatedFetch(`${API_BASE}/networth/transactions`);
       if (!response.ok) throw new Error(`Transactions request failed (${response.status}).`);
       const result = await response.json();
       setTransactions(Array.isArray(result.transactions) ? result.transactions : []);
@@ -186,7 +198,7 @@ function NetWorthTracker() {
     setPreviousError("");
     (async () => {
       try {
-        const response = await fetch(
+        const response = await authenticatedFetch(
           `${API_BASE}/networth/accounts?year=${previousYear}&month=${previousMonth}`,
           { signal: controller.signal }
         );
@@ -208,7 +220,7 @@ function NetWorthTracker() {
     setAccountHistoryLoading(true);
     setAccountHistoryError("");
     try {
-      const response = await fetch(`${API_BASE}/networth/accounts/${accountId}/history?year=${historyYear}`);
+      const response = await authenticatedFetch(`${API_BASE}/networth/accounts/${accountId}/history?year=${historyYear}`);
       if (!response.ok) throw new Error(`Account history request failed (${response.status}). Check the account history router.`);
       const result = await response.json();
       setAccountHistory(Array.isArray(result.months) ? result.months : []);
@@ -263,7 +275,7 @@ function NetWorthTracker() {
     setSaveBusy(true);
     setSaveError("");
     try {
-      const response = await fetch(`${API_BASE}/networth/accounts/${selectedAccount.id}`, {
+      const response = await authenticatedFetch(`${API_BASE}/networth/accounts/${selectedAccount.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -318,7 +330,7 @@ function NetWorthTracker() {
     }
     setDetailBusy(true); setDetailError("");
     try {
-      const response = await fetch(`${API_BASE}/networth/account-details/${selectedDetail.id}`, {
+      const response = await authenticatedFetch(`${API_BASE}/networth/account-details/${selectedDetail.id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
@@ -346,7 +358,7 @@ function NetWorthTracker() {
     setImportOpen(true);
     setDefaultFileLoading(true);
     try {
-      const response = await fetch(`${API_BASE}/networth-imports/default-workbook`, { method: "POST" });
+      const response = await authenticatedFetch(`${API_BASE}/networth-imports/default-workbook`, { method: "POST" });
       if (!response.ok) throw new Error("Default workbook unavailable. Choose Excel File to continue.");
       const blob = await response.blob();
       if (!blob.size) throw new Error("Default workbook is empty. Choose Excel File to continue.");
@@ -371,7 +383,7 @@ function NetWorthTracker() {
     if (selectedImportSheets.length === 0) return setImportMessage({ severity: "error", text: "Select at least one worksheet." });
     setImportBusy(true); setImportMessage(null);
     try {
-      const response = await fetch(`${API_BASE}/networth-imports/${operation}`, { method: "POST", body: makeForm(replace) });
+      const response = await authenticatedFetch(`${API_BASE}/networth-imports/${operation}`, { method: "POST", body: makeForm(replace) });
       const result = await response.json();
       if (response.status === 409) {
         setConfirmReplace(true);

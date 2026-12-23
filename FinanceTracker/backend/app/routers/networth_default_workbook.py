@@ -7,16 +7,18 @@ Only loopback clients can request it. Keep your backend bound to localhost.
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
+import os
 
 router = APIRouter(prefix="/networth-imports", tags=["Net Worth Imports"])
-DEFAULT_WORKBOOK = Path(r"\\192.168.2.20\Documents\Fidelity.xlsx")
-
+DEFAULT_WORKBOOK = Path(
+    os.getenv(
+        "FINANCE_WORKBOOK_PATH",
+        r"\\192.168.2.20\Documents\Fidelity.xlsx"
+    )
+)
 
 @router.post("/default-workbook")
 def get_default_workbook(request: Request):
-    client = request.client.host if request.client else ""
-    if client not in ("127.0.0.1", "::1"):
-        raise HTTPException(403, "Default workbook access is restricted to the local computer")
     if not DEFAULT_WORKBOOK.is_file():
         raise HTTPException(404, "Default Fidelity.xlsx is unavailable; choose a file manually")
     try:
