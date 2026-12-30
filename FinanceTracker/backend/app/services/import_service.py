@@ -1,5 +1,6 @@
 from datetime import datetime
 from datetime import date
+from zoneinfo import ZoneInfo
 from openpyxl import load_workbook
 from sqlalchemy.orm import Session
 from app.models.transaction import Transaction
@@ -216,7 +217,7 @@ def import_hsa_sheet(
             amount=amount,
             category=assigned_category,
             notes=None,
-            imported_date=date.today()
+            imported_date=datetime.now(ZoneInfo("America/Detroit")).date()
         )
         db.add(record)
         inserted += 1
@@ -374,7 +375,7 @@ def import_fidelity_file(
                     amount=amount,
                     category=assigned_category,
                     notes=None,
-                    imported_date = date.today()
+                    imported_date = datetime.now(ZoneInfo("America/Detroit")).date()
                 )
                 db.add(record)
                 inserted += 1

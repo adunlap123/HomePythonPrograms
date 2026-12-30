@@ -9,7 +9,7 @@ from decimal import Decimal, InvalidOperation
 import re
 from openpyxl import load_workbook
 
-SHEETS = ('FidPositions', 'FidTrans', 'MESPGavin', 'MESPGabi', 'StateFarmIRA', 'ChasePos', 'HSA')
+SHEETS = ('FidPositions', 'FidTrans', 'MESPGavin', 'MESPGabi', 'StateFarmIRA', 'ChasePos', 'HSA', 'FidCotPos', 'CotFidTrans')
 
 
 def text(value):
@@ -224,6 +224,66 @@ def read_hsa(ws, year, month, accounts):
                              kind='BALANCE', description='Actual Balance'))
 
 
+def cot_account():
+    # Both sheets must refer to the same persistent account identity.
+    return account('Fidelity', 'DETROIT ENT 401(K)', '0387A', 'FidCotPos', kind='401(k)')
+
+
+def read_cot_positions(ws, year, month, accounts):
+    rows = ws.iter_rows(values_only=True)
+    in_balance = False
+    header = None
+    found = 0
+    for row in rows:
+        label = text(row[0])
+        if label == 'Balance Overview':
+            in_balance = True
+            continue
+        if not in_balance:
+            continue
+        if label == 'Name/Initial Purchase Date' and 'Balance' in row:
+            header = {text(v): i for i, v in enumerate(row)}
+            continue
+        if header is None:
+            continue
+        if label == 'Account Total':
+            break  # Summary row must not be counted twice.
+        balance = number(row[header['Balance']])
+        if balance is None:
+            continue
+        match = re.search(r'\(([^()]+)\)', label)
+        symbol = match.group(1).strip() if match else ''
+        name = label.split('(')[0].strip()
+        accounts.append(snapshot(cot_account(), year, month, balance, 'FidCotPos',
+                                 kind='BALANCE', symbol=symbol, description=name,
+                                 cost_basis=row[header['Cost Basis']]))
+        found += 1
+    if not found:
+        raise ValueError('FidCotPos: Balance Overview positions not found')
+
+
+def read_cot_transactions(ws, transactions):
+    rows = ws.iter_rows(values_only=True)
+    headers = next(rows, ())
+    required = ('Date', 'Transaction type', 'Transaction description',
+                'Investment', 'Source', 'Shares/units', 'Amount')
+    if any(h not in headers for h in required):
+        raise ValueError('CotFidTrans: expected transaction headings not found')
+    col = {h: headers.index(h) for h in required}
+    for rownum, row in enumerate(rows, 2):
+        dt = transaction_date(row[col['Date']])
+        amount = number(row[col['Amount']])
+        if dt is None or amount is None:
+            continue
+        description = ' | '.join(filter(None, [text(row[col['Transaction description']]),
+                                               text(row[col['Source']])]))
+        transactions.append(transaction(cot_account(), dt, description,
+                                        row[col['Transaction type']], amount,
+                                        'CotFidTrans', rownum,
+                                        symbol=row[col['Investment']],
+                                        quantity=row[col['Shares/units']]))
+
+
 def parse_networth_workbook(source, snapshot_year, snapshot_month, selected_sheets=None):
     """Extract all records dynamically; does not write to the database.
 
@@ -257,6 +317,10 @@ def parse_networth_workbook(source, snapshot_year, snapshot_month, selected_shee
             read_chase(wb['ChasePos'], snapshot_year, snapshot_month, accounts)
         if 'HSA' in selected:
             read_hsa(wb['HSA'], snapshot_year, snapshot_month, accounts)
+        if 'FidCotPos' in selected:
+            read_cot_positions(wb['FidCotPos'], snapshot_year, snapshot_month, accounts)
+        if 'CotFidTrans' in selected:
+            read_cot_transactions(wb['CotFidTrans'], transactions)
         return {'accounts': accounts, 'transactions': transactions}
     finally:
         wb.close()

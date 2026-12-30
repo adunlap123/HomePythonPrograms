@@ -75,9 +75,9 @@ function ManageUsers({ currentUser, onClose }) {
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems="center">
               <TextField label="Username" required size="small" value={username}
                 onChange={e => setUsername(e.target.value)} inputProps={{ maxLength: 100 }} />
-              <TextField label="Password (12+ characters)" type="password" required size="small"
+              <TextField label="Password (8+ characters)" type="password" required size="small"
                 value={password} onChange={e => setPassword(e.target.value)}
-                inputProps={{ minLength: 12, maxLength: 256 }} autoComplete="new-password" />
+                inputProps={{ minLength: 8, maxLength: 256 }} autoComplete="new-password" />
               <TextField select label="Role" size="small" value={role}
                 onChange={e => setRole(e.target.value)} sx={{ minWidth: 125 }}>
                 <MenuItem value="user">Standard</MenuItem>
@@ -112,9 +112,9 @@ function ManageUsers({ currentUser, onClose }) {
         <Box component="form" onSubmit={resetPassword}>
           <DialogTitle>Reset password: {resetFor?.username}</DialogTitle>
           <DialogContent>
-            <TextField fullWidth autoFocus margin="dense" label="New password (12+ characters)" type="password"
+            <TextField fullWidth autoFocus margin="dense" label="New password (8+ characters)" type="password"
               value={newPassword} onChange={e => setNewPassword(e.target.value)} required
-              inputProps={{ minLength: 12, maxLength: 256 }} autoComplete="new-password" />
+              inputProps={{ minLength: 8, maxLength: 256 }} autoComplete="new-password" />
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setResetFor(null)} disabled={busy}>Cancel</Button>

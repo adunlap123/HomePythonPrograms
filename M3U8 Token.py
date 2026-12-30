@@ -180,17 +180,23 @@ def find_url(searchtext):
 
 
 groupwatch = 0
-groupwatch = input("Select if you want Morning (1) or Evening (2) or Quick Run Channels (3) Weekend (4) All Channels (5) Radio Stations (6) or any other for Favorite Lineup: ")
+groupwatch = input("Select if you want Morning (1) or Evening (2) or Quick Run Channels (3) Weekend (4) All Channels (5) Radio Stations (6) Mexican (7) or any other for Favorite Lineup: ")
 if groupwatch == "1":
-    #get_token("Pix 11 New York","https://pix11.com/live/","rendition.m3u8?track=video",15,"w")
-    #get_token("KOLR 10 Missouri","https://www.ozarksfirst.com/live-stream/","rendition.m3u8?track=",10,"w")
-    #get_token("DC News Now Shennekia Grimshaw","https://www.dcnewsnow.com/dc-news-now-live-stream/","rendition.m3u8?track=",10,"w")
-    get_token("Canal 4 Guadalajara","https://www.youtube.com/watch?v=KqNfD816OEM","playlist",20,"w")
+    get_token("Pix 11 New York","https://pix11.com/live/","rendition.m3u8?track=video",15,"w")
+    get_token("WHDH Boston", "https://whdh.com/on-air-live-stream/", "/master.m3u8?access_token", 15, "w")
+    get_token("KOLR 10 Missouri","https://www.ozarksfirst.com/live-stream/","rendition.m3u8?track=",10,"w")
+    get_token("DC News Now Shennekia Grimshaw","https://www.dcnewsnow.com/dc-news-now-live-stream/","rendition.m3u8?track=",10,"w")
+
 elif groupwatch == "2":
     get_token("WAVY-TV Norfolk VA","https://www.wavy.com/video-center/live-stream/","rendition.m3u8?track=",15,"w")
     get_token("KRON 4","https://www.kron4.com/watch-kron4-news-online/","rendition.m3u8?track=",20,"w")
     get_token("WTNH Afternoons","https://www.wtnh.com/watch-live/","rendition.m3u8?track=video",15,"w")
     #get_token("Wood TV 8","https://www.woodtv.com/live-streaming-video/","rendition.m3u8?track=video",15,"w")
+    filelocation = "\\" + "\\" + "192.168.2.20" + "\\Documents\\Channels\\"
+    media_path = filelocation + "QuickChannels.m3u"
+    quick_run("WOIO Cleveland 19",find_url("WOIO"),"w")
+    quick_run("Fox 6 Milwaukee", find_url("WITI FOX 6"), "a")
+    quick_run("WVUE Fox 8 New Orleans", find_url("WVUE"), "a")
 
 elif groupwatch == "3":
     filelocation = "\\" + "\\" + "192.168.2.20" + "\\Documents\\Channels\\"
@@ -206,6 +212,7 @@ elif groupwatch == "3":
     quick_run("WJAX CBS 47 Florida",find_url("WJAX"),"a")
 
     quick_run("WFLD Fox 32 Chicago", find_url("WFLD"), "a")
+    quick_run("NBC 5 Chicago", find_url("WMAQ"), "a")
     quick_run("WGN 9 Chicago", find_url("WGN 9"), "a")
     #Milwaukee Group
     quick_run("Fox 6 Milwaukee",find_url("WITI FOX 6"),"a")
@@ -220,20 +227,22 @@ elif groupwatch == "3":
     quick_run("KESQ 3 California", find_url("KESQ"), "a")
     quick_run("KUTV Utah Jamie McGriff", find_url("KUTV"), "a")
     quick_run("WOIO Cleveland 19",find_url("WOIO"),"a")
-    quick_run("WVUE Fox 8",find_url("WVUE"),"a")
+    quick_run("WVUE Fox 8 New Orleans",find_url("WVUE"),"a")
     quick_run("KMOV CBS 4 ST Louis",find_url("KMOV"),"a")
     quick_run("WHNS Fox 8 Carolina", find_url("WHNS"), "a")
     quick_run("KWWL NBC Iowa Morea Turner Weekends", find_url("KWWL"), "a")
 
     quick_run("WUSA 9 Washington DC", find_url("WUSA"), "a")
     quick_run("WRC-TV NBC 4 Washington DC", find_url("WRC-TV"), "a")
+    quick_run("WTTG Fox 5 Washington DC", find_url("WTTG-TV"), "a")
+
 
     quick_run("KTVK AZ Family", find_url("KTVK"), "a")
     quick_run("WAGA Fox-5 Atlanta", find_url("WAGA"), "a")
     quick_run("WGCL-TV CBS46 Atlanta", find_url("WGCL"), "a")
     quick_run("WTXF Fox29 Philadelphia", find_url("WTXF"), "a")
     quick_run("Dr Who", find_url("Tubi Doctor Who"), "a")
-    quick_run("Canal 4 Guadalajara", find_url("XHPVE-TDT"), "a")
+    quick_run("TV Azteca", find_url("Azteca"), "a")
     quick_run("Canal 6 Mexico City", find_url("XHTDMX-TDT"), "a")
     # Launch VLC
     subprocess.Popen([vlc_path, media_path])
@@ -265,6 +274,22 @@ elif groupwatch == "6":
 
     # Launch VLC
     subprocess.Popen([vlc_path, media_path])
+
+elif groupwatch == "7":
+    filelocation = "\\" + "\\" + "192.168.2.20" + "\\Documents\\Channels\\"
+    media_path = filelocation + "Mexicn.m3u"
+    quick_run("TV Azteca", find_url("Azteca"), "w")
+    quick_run("Canal 6 Mexico City", find_url("XHTDMX-TDT"), "a")
+    quick_run("TVM El Salvador - Sonia Umanzor", find_url("TVM-ELS"), "a")
+    quick_run("Telemundo", find_url("Telemundo.us"), "a")
+    quick_run("TVP Mazatlan", find_url("Mazatlan"), "a")
+    quick_run("TVP Culican",find_url("Culican"),"a")
+    quick_run("TVP Obregon",find_url("Obregon"),"a")
+
+    # Launch VLC
+    subprocess.Popen([vlc_path, media_path])
+
+
 
 else:
     quick_run("Fox 6 Milwaukee", find_url("WITI FOX 6"), "w")

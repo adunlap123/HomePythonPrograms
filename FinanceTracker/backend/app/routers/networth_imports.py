@@ -3,7 +3,7 @@
 Add `from app.routers.networth_imports import router as networth_imports_router`
 to main.py, then `app.include_router(networth_imports_router)`.
 
-POST /networth-imports/preview: validate selected worksheets (including HSA) without writing.
+POST /networth-imports/preview: validate selected worksheets (including HSA and Cot Fidelity) without writing.
 POST /networth-imports/import: save accounts, monthly snapshots, and dated transactions.
 """
 import json

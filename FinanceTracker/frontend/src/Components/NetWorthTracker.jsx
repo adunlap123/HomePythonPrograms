@@ -20,7 +20,7 @@ function authenticatedFetch(url, options = {}) {
   return fetch(url, { ...options, credentials: "same-origin", headers });
 }
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const SHEETS = ["FidPositions", "FidTrans", "MESPGavin", "MESPGabi", "StateFarmIRA", "ChasePos", "HSA"];
+const SHEETS = ["FidPositions", "FidTrans", "MESPGavin", "MESPGabi", "StateFarmIRA", "ChasePos", "HSA", "FidCotPos", "CotFidTrans"];
 const years = Array.from({ length: 41 }, (_, i) => new Date().getFullYear() - 30 + i);
 const currency = (value) => value == null ? "Not available" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value));
 const number = (value) => value == null ? "" : new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(Number(value));
@@ -512,7 +512,7 @@ function NetWorthTracker() {
     if (/brokerage|investment|401\(?k\)?|403\(?b\)?|ira|roth|retirement|pension|529|education|stock|mutual fund/.test(type)) return "investment";
     const source = String(account.source_sheet || "").toLowerCase();
     if (source === "chasepos") return "cash";
-    if (["fidpositions", "mespgavin", "mespgabi", "statefarmira", "hsa"].includes(source)) return "investment";
+    if (["fidpositions", "mespgavin", "mespgabi", "statefarmira", "hsa", "fidcotpos"].includes(source)) return "investment";
     return "other";
   };
   const includedAccounts = accounts.filter((account) => account.include_in_networth);
@@ -554,23 +554,36 @@ function NetWorthTracker() {
   return (
     <Box sx={{ p: 2, backgroundColor: "#1e1e1e", color: "#fff", minHeight: "100vh" }}>
       <Typography variant="h4" sx={{ mb: 2, color: "#fff", fontWeight: "bold" }}>NetWorth Tracker</Typography>
-      <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: 2, alignItems: { md: "center" } }}>
-        <FormControl size="small" sx={selectStyle}>
-          <InputLabel id="report-month-label">Month</InputLabel>
-          <Select labelId="report-month-label" label="Month" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
-            {MONTHS.map((name, i) => <MenuItem value={i + 1} key={name}>{name}</MenuItem>)}
-          </Select>
-        </FormControl>
-        <FormControl size="small" sx={selectStyle}>
-          <InputLabel id="report-year-label">Year</InputLabel>
-          <Select labelId="report-year-label" label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-            {years.map((y) => <MenuItem value={y} key={y}>{y}</MenuItem>)}
-          </Select>
-        </FormControl>
-        <Button variant="outlined" onClick={loadAccounts}>Refresh Accounts</Button>
-        <Button variant="contained" onClick={openImport}>Import Fidelity.xlsx</Button>
-      </Stack>
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: 1.5, mb: 2 }}>
+      <Stack direction={{ xs: "column", md: "row" }} spacing={3}
+          sx={{ mb: 3, alignItems: { md: "center" }, flexWrap: "wrap" }}>
+          <Box sx={{ width: 220, px: 2, color: "#f1f5fa" }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: "#cfd8dc" }}>
+              Month: {MONTHS[month - 1]}
+            </Typography>
+            <Slider value={month} onChange={(_, value) => setMonth(Number(value))}
+              min={1} max={12} step={1}
+              marks={[{ value: 1, label: "Jan" }, { value: 3, label: "Mar" },
+                { value: 6, label: "Jun" }, { value: 9, label: "Sep" },
+                { value: 12, label: "Dec" }]}
+              valueLabelDisplay="auto" valueLabelFormat={(value) => MONTHS[value - 1]}
+              aria-label="Select month"
+              sx={{ color: "#1976d2", "& .MuiSlider-markLabel": { color: "#f1f5fa" } }} />
+          </Box>
+          <Box sx={{ width: 220, px: 2, color: "#f1f5fa" }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, color: "#cfd8dc" }}>
+              Year: {year}
+            </Typography>
+            <Slider value={year} onChange={(_, value) => setYear(Number(value))}
+              min={2026} max={2040} step={1}
+              marks={[{ value: 2026, label: "2026" },
+                { value: 2040, label: "2040" }]}
+              valueLabelDisplay="auto" valueLabelFormat={(value) => String(value)}
+              aria-label="Select year"
+              sx={{ color: "#1976d2", "& .MuiSlider-markLabel": { color: "#f1f5fa" } }} />
+          </Box>
+          <Button variant="outlined" onClick={loadAccounts}>Refresh Accounts</Button>
+          <Button variant="contained" onClick={openImport}>Import Fidelity.xlsx</Button>
+      </Stack>     <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: 1.5, mb: 2 }}>
         <Card sx={cardStyle}>
           <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
             <Typography sx={cardLabelStyle}>Net Worth</Typography>

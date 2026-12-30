@@ -20,7 +20,7 @@ from selenium.webdriver.common.keys import Keys
 from datetime import date
 from datetime import datetime
 from selenium.webdriver.chrome.service import Service
-
+from pathlib import Path
 
 file = "Fidelity.xlsx"
 filelocation = "\\" + "\\" + "192.168.2.20" + "\\Documents\\"
@@ -41,7 +41,7 @@ def GUIView():
     label = customtkinter.CTkLabel(master = frame, text ="WebScrapper for Banking Information",font=("Roboto",24))
     label.pack(pady=12, padx=10)
 
-    Listing = ["Chase Bank", "Chase Cotina","HSA BOA", "Old National", "Fidelity","State Farm IRA","MESP 529","BOA Cotina"]
+    Listing = ["Chase Bank", "Chase Cotina","HSA BOA", "Old National", "Fidelity","Fidelity Cotina","State Farm IRA","MESP 529","BOA Cotina"]
     #Listing = ["Chase and BoA", "Chase Bank", "BOA Cotina", "HSA BOA", "Chase Cotina", "Fidelity", "State Farm IRA", "Principal", "MESP 529", "End of Month Pull", "Barclay Old Navy", "Target", "Kohls", "JCPenny"]
     optionmenu_1 = customtkinter.CTkOptionMenu(master = frame, values=Listing, font=("Roboto",30))
     optionmenu_1.pack(pady=12, padx=10)
@@ -185,8 +185,8 @@ def dropdownselectorbyID(drv,IDname, selecttext):
     return findAndClick(document, arguments[0]);
     """
     result = drv.execute_script(js_select_ytd, selecttext)
-    print("Clicked:", result["clicked"])
-    print("Visible texts found:", [t for t in result["foundTexts"] if len(t) < 40])
+    #print("Clicked:", result["clicked"])
+    #print("Visible texts found:", [t for t in result["foundTexts"] if len(t) < 40])
 
 
 
@@ -228,30 +228,24 @@ def process_workbook(filename, sheetname):
 def chase(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
-    time.sleep(6)
+    time.sleep(4)
     # get through login requirements
     'Switch over to login frame'
     #driver.switch_to.frame("logonbox")
     print(webpage)
     print(driver.title)
     LoginName = driver.find_element("id","userId-text-input-field")
-    #LoginName.clear()
     cred = credretrieve("Chase Aaron", filelocation + file)
     LoginName.send_keys(cred[0])
     Pword = driver.find_element("id","password-text-input-field")
-    #Pword.clear()
     Pword.send_keys(cred[1])
     time.sleep(2)
-
     SubmitButton = driver.find_element("id", "signin-button")
     SubmitButton.click()
-    site = int(input("Manually confirm and enter a number to continue: "))
-    # driver.switch_to.defaultContent()
-    # Switch selenium to new page 0 is the 1st tab 1 = second tab
-    time.sleep(5)
+    site = int(input("Manually implement 2nd factor authentification and enter a number to continue: "))
+
     driver.switch_to.window(driver.window_handles[0])
     print(driver.title)
-
     # Copy all of the account positions to excel
     mylnk = driver.find_element("id", "requestAccounts")
     copynpaste(mylnk, 'ChasePos')
@@ -262,10 +256,10 @@ def chase(webpage,driver):
 
     # get Checking Data
     driver.get("https://secure.chase.com/web/auth/dashboard#/dashboard/summary/63017334/DDA/CHK")
-    time.sleep(4)
+    time.sleep(3)
     mylnk = driver.find_element("id", "requestAccounts")
     copynpaste(mylnk, 'ChaseCheck')
-    time.sleep(4)
+    time.sleep(3)
 
     # get Savings Data
     # Go back to accounts page
@@ -273,14 +267,14 @@ def chase(webpage,driver):
     time.sleep(2)
     mylnk = driver.find_element("id", "requestAccounts")
     copynpaste(mylnk,'ChaseSavings')
-    time.sleep(4)
+    time.sleep(3)
 
     # get Credit Card Data
     driver.get("https://secure.chase.com/web/auth/dashboard#/dashboard/overview/index;flyout=accountSummary,991792665,CARD,BAC,microApp")
-    time.sleep(4)
+    time.sleep(3)
     # Change Dropdown Selection
     driver.switch_to.window(driver.window_handles[0])
-    time.sleep(6)
+    time.sleep(3)
     # Trigger dropdown bar and the click on selection
     dropdownselectorbyID(driver, "ACTIVITY-header-selector-label", "All transactions")
     mylnk = driver.find_element("id", "payCard-button")
@@ -288,18 +282,19 @@ def chase(webpage,driver):
 
     # get Chase Sapphire Card Data
     driver.get("https://secure.chase.com/web/auth/dashboard#/dashboard/overview/index;flyout=accountSummary,1057336734,CARD,BAC,microApp")
-    time.sleep(4)
+    time.sleep(3)
     # Change Dropdown Selection
     driver.switch_to.window(driver.window_handles[0])
-    time.sleep(6)
+    time.sleep(3)
     # Trigger dropdown bar and the click on selection
     dropdownselectorbyID(driver, "ACTIVITY-header-selector-label", "All transactions")
     mylnk = driver.find_element("id", "payCard-button")
     copynpaste(mylnk,'ChaseSapphire')
+
 def chaseCotina(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
-    time.sleep(6)
+    time.sleep(4)
     # get through login requirements
     'Switch over to login frame'
     print(webpage)
@@ -313,19 +308,17 @@ def chaseCotina(webpage,driver):
 
     SubmitButton = driver.find_element("id", "signin-button")
     SubmitButton.click()
-    site = int(input("Manually confirm and enter a number to continue: "))
+    site = int(input("Manually implement 2nd factor authentification and enter a number to continue: "))
     # driver.switch_to.defaultContent()
-    # Switch selenium to new page 0 is the 1st tab 1 = second tab
-    time.sleep(5)
     driver.switch_to.window(driver.window_handles[0])
     print(driver.title)
 
     # get Credit Card Data
     driver.get("https://secure.chase.com/web/auth/dashboard#/dashboard/overview/index;flyout=accountSummary,1101461894,CARD,BAC,microApp")
-    time.sleep(4)
+    time.sleep(3)
     # Change Dropdown Selection
     driver.switch_to.window(driver.window_handles[0])
-    time.sleep(6)
+    time.sleep(3)
     # Trigger dropdown bar and the click on selection
     dropdownselectorbyID(driver, "ACTIVITY-header-selector-label", "All transactions")
     mylnk = driver.find_element("id", "payCard-button")
@@ -502,17 +495,83 @@ def Fidelity(webpage,driver):
     filename = "Accounts_History.csv"
     sheetname = "Accounts_History"
     worksheetcopyab(location + filename,filelocation + file,sheetname,"FidTrans")
-def FidelityManualDownload():
-    d = datetime.now()
+
+def FidelityCot(webpage,driver):
+    # Open chosen webpage
+    driver.get(webpage)
+    time.sleep(6)
+    LoginName = driver.find_element("id", "dom-username-input")
+    LoginName.clear()
+    cred = credretrieve("FidelityCot", filelocation + file)
+    LoginName.send_keys(cred[0])
+
+    Pword = driver.find_element("id", "dom-pswd-input")
+    Pword.clear()
+    Pword.send_keys(cred[1])
+
+    elementclicker(driver, "//button", "Log in", "innerHTML", 1, False)
+    site = int(input("Manually Login and type a number to continue"))
+    #driver.get("https://workplaceservices.fidelity.com/mybenefits/definedcontributions/navigation/dc2/inqFundPerformance?client=000794990&plan=0387A")
+    #time.sleep(3)
+    #mylnk = driver.find_element("id", "Link_1487356452550")
+    #copynpaste(mylnk,'FidCotPos')
+
+    driver.get("https://workplacedigital.fidelity.com/navigate/nb-universal-transaction-history/activity?product=dc&client=000794990&plan=0387A&poe=nb")
+    time.sleep(3)
+
+    # Fidelity CSV Download
+    wait = WebDriverWait(driver, 10)
+    download_folder = Path.home() / "Downloads"
+
+    # Click the initial Download icon
+    download_button = wait.until(
+        lambda d: d.find_element(
+            By.CSS_SELECTOR,
+            'wi-fds-62100-button[fds-icon-left="download"] button'
+        )
+    )
+    driver.execute_script("arguments[0].click();", download_button)
+    # Find the Download button in the popup
+    download_confirm = wait.until(
+        lambda d: d.find_element(
+            By.CSS_SELECTOR,
+            'wi-fds-62100-button[fds-text="Download"][fds-variant="primary"] button'
+        )
+    )
+
+    # Record existing files before downloading
+    files_before = {
+        p.name for p in download_folder.iterdir()
+        if p.is_file()
+    }
+    # Confirm the download
+    driver.execute_script("arguments[0].click();", download_confirm)
+    # Wait for the downloaded file
+    downloaded_file = None
+    for _ in range(30):
+        time.sleep(1)
+        new_files = {
+            p.name for p in download_folder.iterdir()
+            if p.is_file()
+        } - files_before
+        completed_files = [
+            name for name in new_files
+            if not name.endswith((".crdownload", ".tmp"))
+        ]
+        if completed_files:
+            downloaded_file = completed_files[0]
+            break
+    if downloaded_file:
+        print(f"Fidelity download successful: {downloaded_file}")
+    else:
+        print("Fidelity download not detected within 30 seconds")
     location = "C:" + "\\" + "Users" + "\\" + "akdsh" + "\\" + "Downloads" + "\\"
-    filename = d.strftime("Portfolio_Positions_%b-%d-%Y.csv")
-    sheetname = d.strftime("Portfolio_Positions_%b-%d-%Y")
-    worksheetcopyab(location + filename,filelocation + file,sheetname,"FidPositions")
-    d = datetime.now()
-    location = "C:" + "\\" + "Users" + "\\" + "akdsh" + "\\" + "Downloads" + "\\"
-    filename = "Accounts_History.csv"
-    sheetname = "Accounts_History"
-    worksheetcopyab(location + filename,filelocation + file,sheetname,"FidTrans")
+    #filename = f"transactionHistory-{datetime.today().strftime('%Y%m%d')}.csv"
+    #sheetname = f"transactionHistory-{datetime.today().strftime('%Y%m%d')}"
+    filename = "transactionHistory-20261230.csv"
+    sheetname = "transactionHistory-20261230"
+    worksheetcopyab(location + filename,filelocation + file,sheetname,"CotFidTrans")
+
 
 def Barclay(webpage,driver):
     # Open chosen webpage
@@ -567,6 +626,7 @@ def Barclay(webpage,driver):
     SubmitButton.click()
     time.sleep(6)
     worksheetcopyab(filename,filelocation + file, "CreditCard_20"+FYr+FMth+FDte+"_20"+TYr+TMth+TDte,'Barclay' )
+
 def Target(webpage,driver):
     # Open chosen webpage
     driver.get(webpage)
@@ -681,7 +741,6 @@ def StateFarmIRA(webpage,driver):
     print(driver.title)
     # get through login requirements
     # Manually log in for now until I can get this fixed
-
     elementclicker(driver,"//a","Log in","innerHTML",1,True)
     LoginName = driver.find_element("name", "username")
     # Need to use Javascript to write to these fields
@@ -715,29 +774,35 @@ def MESP(webpage,driver):
     time.sleep(4)
     print(webpage)
     print(driver.title)
-    print("Manually Log in")
-    #LoginName = driver.find_element("name", "username")
-    #LoginName.clear()
+    wait = WebDriverWait(driver, 20)
     cred = credretrieve("MESP 529", filelocation + file)
-    #LoginName.send_keys(cred[0])
-    #Pword = driver.find_element("name", "Password")
-    #Pword.clear()
-    #Pword.send_keys(cred[1])
+    # Username
+    LoginName = wait.until(
+        EC.element_to_be_clickable(
+            (By.CSS_SELECTOR, "#login-form input[name='username']")
+        )
+    )
+    LoginName.clear()
+    LoginName.send_keys(cred[0])
+    # Password
+    Password = wait.until(
+        EC.element_to_be_clickable(
+            (By.CSS_SELECTOR, "#login-form input[type='password']")
+        )
+    )
+    Password.clear()
+    Password.send_keys(cred[1])
+    # Submit login form using Enter
+    Password.send_keys(Keys.ENTER)
     #elementclicker(driver,"//button","Next","innerHTML",1,True)
-
-
-
-    #elementclicker(driver,"//button","Log On","innerHTML",1,True)
     site = input("Manually press login button then enter a number to continue")
     elementclicker(driver,"//button","View Details","innerHTML",1,True)
-
     src_elem = driver.find_element("id", "irrBtn")
     copynpaste(src_elem,'MESPGavin')
     # Go back to main page and get gabis stuff
     driver.get("https://www.michigan-529.com/midtpl/al/list.cs")
     # Need to get second iteration this time
     elementclicker(driver,"//button","View Details","innerHTML",2,True)
-
     src_elem = driver.find_element("id", "irrBtn")
     copynpaste(src_elem,'MESPGabi')
     # Go back to main page and get gabis stuff
@@ -771,10 +836,8 @@ def main(s):
     options.add_experimental_option("excludeSwitches", ["enable-logging"])
     # Choose which site to scrap
     if s == "Chase Bank":
-        # Retain cookies from session to session by using default user profile. This requires you to have Chrome first closed
         # Create Webdriver
         driver = webdriver.Chrome(service=service, options=options)
-        #driver = webdriver.Chrome(options=options)
         chase("https://www.chase.com/", driver)
     elif s == "BOA Cotina":
         # Create Webdriver
@@ -791,15 +854,15 @@ def main(s):
     elif s == "Fidelity":
         # Create Webdriver
         driver = webdriver.Chrome(service=service, options=options)
-        #driver = uc.Chrome(headless=True, use_subprocess=True)
         Fidelity("https://digital.fidelity.com/prgw/digital/login/full-page", driver)
-        #FidelityManualDownload()
+    elif s == "Fidelity Cotina":
+        # Create Webdriver
+        driver = webdriver.Chrome(service=service, options=options)
+        FidelityCot("https://digital.fidelity.com/prgw/digital/login/full-page", driver)
     elif s == "Old National":
         # Create Webdriver
         driver = webdriver.Chrome(service=service, options=options)
         OldNational("https://www.oldnational.com/digital-banking/", driver)
-
-
     elif s == "Barclay Old Navy":
         options.add_argument("--user-data-dir=" + Homeenv + "AppData\\Local\\Google\\Chrome\\User Data")
         options.add_argument("--profile-directory=Default")

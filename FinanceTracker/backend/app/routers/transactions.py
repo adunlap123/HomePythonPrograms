@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 from database import get_db
 from auth.auth_dependencies import require_admin
 from datetime import date
@@ -92,22 +93,47 @@ def update_transaction(
 
     return record
 
-@router.delete("/", dependencies=[Depends(require_admin)])
-def clear_transactions_list(
+@router.get("/clear-preview", dependencies=[Depends(require_admin)])
+def preview_clear_transactions(
+        start_date: date = Query(...),
+        end_date: date = Query(...),
         db: Session = Depends(get_db)
 ):
+    if start_date > end_date:
+        raise HTTPException(status_code=400, detail="Start date must not exceed end date")
+    count = db.query(Transaction).filter(
+        Transaction.transaction_date >= start_date,
+        Transaction.transaction_date <= end_date
+    ).count()
+    return {"start_date": start_date, "end_date": end_date, "count": count}
 
-    deleted = (
-        db.query(Transaction)
-        .delete()
-    )
 
-    db.commit()
+@router.delete("/", dependencies=[Depends(require_admin)])
+def clear_transactions_list(
+        start_date: date = Query(...),
+        end_date: date = Query(...),
+        expected_count: int = Query(..., ge=0),
+        db: Session = Depends(get_db)
+):
+    if start_date > end_date:
+        raise HTTPException(status_code=400, detail="Start date must not exceed end date")
+    try:
+        # Lock SQLite against concurrent writers before verifying the count.
+        db.execute(text("BEGIN IMMEDIATE"))
+        matching = db.query(Transaction).filter(
+            Transaction.transaction_date >= start_date,
+            Transaction.transaction_date <= end_date
+        )
+        actual_count = matching.count()
+        if actual_count != expected_count:
+            raise HTTPException(status_code=409, detail="Transaction count changed. Preview again before deleting.")
+        deleted = matching.delete(synchronize_session=False)
+        db.commit()
+        return {"message": "Transactions deleted", "deleted_records": deleted}
+    except Exception:
+        db.rollback()
+        raise
 
-    return {
-        "message": "Database cleared",
-        "deleted_records": deleted
-    }
 
 @router.delete("/{transaction_id}")
 def delete_transaction(

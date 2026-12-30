@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import api from "../api";
 import {
     Dialog as Dialog,
@@ -75,6 +75,31 @@ const moneyLabel = (value) => Number(value || 0).toLocaleString("en-US", {
     style: "currency", currency: "USD"
 });
 
+  // CSV parser handles quoted commas, escaped quotes and multiline notes.
+  function parseCategoryCsv(text) {
+      const rows = [];
+      let row = [], field = "", quoted = false;
+      const input = text.replace(/^\uFEFF/, "");
+      for (let i = 0; i < input.length; i++) {
+          const ch = input[i];
+          if (quoted) {
+              if (ch === '"' && input[i + 1] === '"') { field += '"'; i++; }
+              else if (ch === '"') quoted = false;
+              else field += ch;
+          } else if (ch === '"' && field === "") quoted = true;
+          else if (ch === ',') { row.push(field); field = ""; }
+          else if (ch === '\n' || ch === '\r') {
+              if (ch === '\r' && input[i + 1] === '\n') i++;
+              row.push(field); field = "";
+              if (row.some(cell => cell.trim() !== "")) rows.push(row);
+              row = [];
+          } else field += ch;
+      }
+      if (quoted) throw new Error("CSV has an unclosed quoted field.");
+      row.push(field);
+      if (row.some(cell => cell.trim() !== "")) rows.push(row);
+      return rows;
+  }
 function CategorySpendingPie({ rows, selected, onSelect }) {
     const total = rows.reduce((sum, row) => sum + row.spent, 0);
     if (total <= 0) {
@@ -257,6 +282,56 @@ function AnnualBudgetLineChart({ rows, year }) {
     </Box>;
 }
 
+function BudgetCalculator({ onClose, onUse, applyLabel = "Use for Monthly Budget" }) {
+ const [value,setValue]=useState("0"),[first,setFirst]=useState(null),[op,setOp]=useState(null),[fresh,setFresh]=useState(false);
+ const [pos,setPos]=useState({x:0,y:0}); const drag=React.useRef(null);
+ const pressRef=React.useRef(null);
+ const press=k=>{
+  if(k==="±"){setValue(v=>v==="Error"?"0":v.startsWith("-")?v.slice(1):"-"+v);return;}
+  if(k==="C"){setValue("0");setFirst(null);setOp(null);setFresh(false);return;}
+  if(k==="⌫"){setValue(v=>v.length<=1||v.length===2&&v.startsWith("-")?"0":v.slice(0,-1));return;}
+  if(/[0-9.]/.test(k)&&k.length===1){setValue(v=>fresh?(k==="."?"0.":k):k==="."?(v.includes(".")?v:v+"."):(v==="0"?k:v==="-0"?"-"+k:v+k));setFresh(false);return;}
+  if(["+","−","×","÷"].includes(k)){
+   if(op && first!==null && !fresh){
+    const b=Number(value);
+    const n=op==="+"?first+b:op==="−"?first-b:op==="×"?first*b:b===0?NaN:first/b;
+    if(!Number.isFinite(n)){setValue("Error");setFirst(null);setOp(null);setFresh(true);return;}
+    const result=Number(n.toFixed(8));
+    setValue(String(result));setFirst(result);
+   }else if(!op){setFirst(Number(value));}
+   setOp(k);setFresh(true);return;
+  }
+  if(k==="="&&op&&first!==null){const b=Number(value);const n=op==="+"?first+b:op==="−"?first-b:op==="×"?first*b:b===0?NaN:first/b;setValue(Number.isFinite(n)?String(Number(n.toFixed(8))):"Error");setOp(null);setFirst(null);setFresh(true);}
+ };
+ pressRef.current=press;
+ useEffect(()=>{
+  const handleKey=e=>{
+   if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
+   const target=e.target;
+   if(target instanceof HTMLElement && (target.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(target.tagName)))return;
+   const mapped={"/":"÷","*":"×","-":"−","+":"+","Enter":"=","NumpadEnter":"=","Backspace":"⌫","Escape":"C","Delete":"C","Decimal":".","Add":"+","Subtract":"−","Multiply":"×","Divide":"÷"};
+   let key=e.key==="F9"?"±":mapped[e.key]||e.key;
+   if(/^Numpad[0-9]$/.test(e.code))key=e.code.slice(-1);
+   if(e.code==="NumpadDecimal")key=".";
+   if(e.code==="NumpadAdd")key="+";
+   if(e.code==="NumpadSubtract")key="−";
+   if(e.code==="NumpadMultiply")key="×";
+   if(e.code==="NumpadDivide")key="÷";
+   if(e.code==="NumpadEnter")key="=";
+   if(!(/^[0-9.]$/.test(key)||["+","−","×","÷","=","⌫","C","±"].includes(key)))return;
+   e.preventDefault();pressRef.current(key);
+  };
+  window.addEventListener("keydown",handleKey);
+  return ()=>window.removeEventListener("keydown",handleKey);
+ },[]);
+ return <Box sx={{position:"absolute",top:65,right:25,zIndex:20,transform:`translate(${pos.x}px, ${pos.y}px)`,width:255,p:1.5,bgcolor:"background.paper",color:"text.primary",border:"1px solid",borderColor:"divider",borderRadius:2,boxShadow:12}}>
+  <Box onPointerDown={e=>{if(e.target.closest("button"))return;drag.current={x:e.clientX,y:e.clientY,px:pos.x,py:pos.y};e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={e=>{if(drag.current)setPos({x:drag.current.px+e.clientX-drag.current.x,y:drag.current.py+e.clientY-drag.current.y});}} onPointerUp={()=>{drag.current=null;}} sx={{display:"flex",justifyContent:"space-between",alignItems:"center",cursor:"move",touchAction:"none"}}><Typography fontWeight="bold">Calculator</Typography><IconButton size="small" onClick={onClose}>×</IconButton></Box>
+  <Box sx={{textAlign:"right",fontSize:24,p:1,my:1,border:"1px solid",borderColor:"divider",overflowX:"auto"}}>{value}</Box>
+  <Box sx={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:.5}}>{["7","8","9","÷","4","5","6","×","1","2","3","−","C","0",".","+","⌫","±","="].map(k=><Button key={k} variant="outlined" size="small" sx={{minWidth:0,gridColumn:k==="="?"span 2":undefined}} onClick={()=>press(k)}>{k}</Button>)}</Box>
+  <Button fullWidth sx={{mt:1}} variant="contained" color="success" disabled={!Number.isFinite(Number(value))||value==="Error"} onClick={()=>onUse(Number(Number(value).toFixed(2)))}>{applyLabel}</Button>
+ </Box>;
+}
+
 function FinanceTracker({ userRole = "user" }) {
     const today = new Date();
     const [selectedMonth, setSelectedMonth] =
@@ -273,6 +348,22 @@ function FinanceTracker({ userRole = "user" }) {
         useState(null);
     const [editOpen, setEditOpen] =
         useState(false);
+      const [transactionCalculatorOpen, setTransactionCalculatorOpen] = useState(false);
+      const [pendingTransactionAmount, setPendingTransactionAmount] = useState(null);
+      const requestTransactionAmount = value => {
+          if (!selectedRow || !Number.isFinite(value)) return;
+          setPendingTransactionAmount({ value, id: selectedRow.id ?? null, description: selectedRow.description });
+      };
+      const confirmTransactionAmount = () => {
+          if (!pendingTransactionAmount) return;
+          if (!selectedRow || (selectedRow.id ?? null) !== pendingTransactionAmount.id || selectedRow.description !== pendingTransactionAmount.description) {
+              setPendingTransactionAmount(null);
+              alert("Transaction changed. Please calculate again.");
+              return;
+          }
+          setSelectedRow(previous => ({ ...previous, amount: pendingTransactionAmount.value }));
+          setPendingTransactionAmount(null);
+      };
     const [categoryFilter, setCategoryFilter] =
         useState("");
     const [categoryList, setCategoryList] =
@@ -291,6 +382,8 @@ function FinanceTracker({ userRole = "user" }) {
     // Independent multi-column filters for the free DataGrid.
     const [columnFilters, setColumnFilters] = useState([]);
     const [columnFilterLogic, setColumnFilterLogic] = useState("and");
+      const [duplicateCheckOn, setDuplicateCheckOn] = useState(false);
+        const [splitCheckOn, setSplitCheckOn] = useState(false);
     const filterFields = [
         { field: "id", label: "ID", kind: "number" },
         { field: "transaction_date", label: "Date", kind: "date" },
@@ -349,6 +442,74 @@ function FinanceTracker({ userRole = "user" }) {
     const [selectedCategory,
         setSelectedCategory] =
         useState(null);
+    const [calculatorOpen,setCalculatorOpen]=useState(false);
+    const [pendingCalculatorBudget,setPendingCalculatorBudget]=useState(null);
+    function requestCalculatorBudget(value) {
+        if (!selectedCategory) { alert("Select a category before applying a budget."); return; }
+        setPendingCalculatorBudget({ value, categoryId: selectedCategory.id, categoryName: selectedCategory.name });
+    }
+    function confirmCalculatorBudget() {
+        if (!pendingCalculatorBudget) return;
+        if (!selectedCategory || selectedCategory.id !== pendingCalculatorBudget.categoryId || selectedCategory.name !== pendingCalculatorBudget.categoryName) {
+            alert("The selected category has changed. Please try again.");
+            setPendingCalculatorBudget(null); return;
+        }
+        setSelectedCategory(previous => ({ ...previous, budget: pendingCalculatorBudget.value }));
+        setPendingCalculatorBudget(null);
+    }
+    const [categoryDeleteTarget, setCategoryDeleteTarget] = useState(null);
+    const [categoryDeleteText, setCategoryDeleteText] = useState("");
+    const [categoryDeleting, setCategoryDeleting] = useState(false);
+    const [reassignAllOpen, setReassignAllOpen] = useState(false);
+    const [reassignAllText, setReassignAllText] = useState("");
+    const [reassignAllBusy, setReassignAllBusy] = useState(false);
+    async function reassignAllCategories() {
+        if (userRole !== "admin" || reassignAllText !== "REASSIGN" || reassignAllBusy) return;
+        setReassignAllBusy(true);
+        try {
+            const { data } = await api.post("/categories/reassign-all");
+            await refreshAllData();
+            setReassignAllOpen(false);
+            setReassignAllText("");
+            alert(`Reassignment complete. Updated: ${data.updated}, already correct: ${data.unchanged}, no keyword match: ${data.unmatched}.`);
+        } catch (error) {
+            alert(error.response?.data?.detail || "Unable to reassign categories.");
+        } finally { setReassignAllBusy(false); }
+    }
+    const [deleteAllOpen, setDeleteAllOpen] = useState(false);
+    const [deleteAllText, setDeleteAllText] = useState("");
+    const [deleteAllBusy, setDeleteAllBusy] = useState(false);
+    async function deleteAllCategories() {
+        if (userRole !== "admin" || deleteAllText !== "DELETE ALL" || deleteAllBusy) return;
+        setDeleteAllBusy(true);
+        try {
+            const result = await api.delete("/categories/");
+            await refreshAllData();
+            setSelectedCategory(null);
+            setCategoryKeywords([]);
+            setSelectedKeyword(null);
+            setDeleteAllOpen(false);
+            setDeleteAllText("");
+            alert(`Deleted ${result.data.deleted_records} categories and ${result.data.deleted_keywords} keywords.`);
+        } catch (error) {
+            alert(error.response?.data?.detail || "Unable to delete categories.");
+        } finally { setDeleteAllBusy(false); }
+    }
+
+    function closeCategoryDeleteDialog() {
+        if (categoryDeleting) return;
+        setCategoryDeleteTarget(null);
+        setCategoryDeleteText("");
+    }
+    function requestCategoryDelete() {
+        if (!selectedCategory?.id) {
+            alert("Please select an existing category.");
+            return;
+        }
+        setCategoryDeleteTarget({ id: selectedCategory.id, name: selectedCategory.name });
+        setCategoryDeleteText("");
+    }
+      const [categoryImporting, setCategoryImporting] = useState(false);
     const [categoryKeywords,
         setCategoryKeywords] =
         useState([]);
@@ -1061,39 +1222,22 @@ function FinanceTracker({ userRole = "user" }) {
         }
     }
     async function deleteCategory() {
-        if (!selectedCategory?.id) {
-            alert("Please select a category.");
-            return;
-        }
-        const confirmed = window.confirm(
-            `Delete category "${selectedCategory.name}"?\n\n` +
-            "All keywords for this category will also be deleted."
-        );
-        if (!confirmed) {
-            return;
-        }
+        if (!categoryDeleteTarget || categoryDeleteText !== "DELETE" || categoryDeleting) return;
+        setCategoryDeleting(true);
         try {
-            await api.delete(
-                `/categories/${selectedCategory.id}`
-            );
+            await api.delete(`/categories/${categoryDeleteTarget.id}`);
             await refreshAllData();
             setSelectedCategory(null);
             setCategoryKeywords([]);
             setSelectedKeyword(null);
+            setCategoryDeleteTarget(null);
+            setCategoryDeleteText("");
             alert("Category deleted.");
-        }
-        catch (error) {
-            console.error(error);
-            console.log(
-                error.response?.data
-            );
-
-            alert(
-                JSON.stringify(
-                    error.response?.data
-                )
-            );
-
+        } catch (error) {
+            console.error("Failed to delete category:", error);
+            alert(error.response?.data?.detail || "Failed to delete category.");
+        } finally {
+            setCategoryDeleting(false);
         }
     }
     async function reassignCategory() {
@@ -1124,6 +1268,69 @@ function FinanceTracker({ userRole = "user" }) {
             alert("Failed to reassign transactions.");
         }
     }
+      async function importCategoriesCsv(event) {
+          const file = event.target.files?.[0];
+          event.target.value = ""; // Allow selecting the same file again.
+          if (!file || categoryImporting) return;
+          setCategoryImporting(true);
+          let created = 0, skipped = 0, failed = [];
+          try {
+              const rows = parseCategoryCsv(await file.text());
+              if (!rows.length || rows[0].map(v => v.trim().toLowerCase()).join(",") !==
+                  "category,budget,keywords,notes") {
+                  throw new Error("Expected CSV columns: Category,Budget,Keywords,Notes");
+              }
+              const entries = rows.slice(1).map((cells, index) => {
+                  if (cells.length !== 4) throw new Error(`CSV row ${index + 2} must have four columns.`);
+                  const [name, rawBudget, rawKeywords, notes] = cells;
+                  const budget = Number(rawBudget.trim());
+                  if (!name.trim() || !rawBudget.trim() || !Number.isFinite(budget) || budget < 0)
+                      throw new Error(`Invalid category or budget on CSV row ${index + 2}.`);
+                  return { name: name.trim(), budget, notes, keywords: rawKeywords.split(",")
+                      .map(k => k.trim()).filter(Boolean) };
+              });
+              const existingResponse = await api.get("/categories/");
+              const known = new Set(existingResponse.data.map(c => c.name.trim().toLocaleLowerCase()));
+              const pending = entries.filter(entry => {
+                  const key = entry.name.toLocaleLowerCase();
+                  if (known.has(key)) { skipped++; return false; }
+                  known.add(key); // Also skip duplicate names within the CSV.
+                  return true;
+              });
+              if (!window.confirm(`Import ${pending.length} new categories from ${file.name}?\n` +
+                  `${skipped} existing or duplicate categories will be skipped without changes.\n` +
+                  `Budgets, notes and keywords will be imported for new categories only.`)) return;
+              for (const entry of pending) {
+                  try {
+                      const response = await api.post("/categories/", {
+                          name: entry.name, budget: entry.budget, notes: entry.notes
+                      });
+                      created++;
+                      let id = response.data?.id;
+                      if (!id) {
+                          const categories = (await api.get("/categories/")).data;
+                          id = categories.find(c => c.name === entry.name)?.id;
+                      }
+                      if (!id && entry.keywords.length) {
+                          failed.push(`${entry.name}: created, but category ID unavailable for keywords`);
+                          continue;
+                      }
+                      for (const keyword of [...new Set(entry.keywords.map(k => k.toLocaleLowerCase()))]) {
+                          const original = entry.keywords.find(k => k.toLocaleLowerCase() === keyword);
+                          try { await api.post(`/categories/${id}/keywords`, { keyword: original }); }
+                          catch (error) { failed.push(`${entry.name}: keyword ${original} failed`); }
+                      }
+                  } catch (error) {
+                      failed.push(`${entry.name}: ${error.response?.data?.detail || error.message}`);
+                  }
+              }
+              await refreshAllData();
+              alert(`Category import complete.\nCreated: ${created}\nSkipped: ${skipped}\nIssues: ${failed.length}` +
+                  (failed.length ? `\n\n${failed.slice(0, 15).join("\n")}` : ""));
+          } catch (error) {
+              alert(`Category import failed: ${error.message}`);
+          } finally { setCategoryImporting(false); }
+      }
     async function exportCategories() {
         try {
             const response =
@@ -1259,25 +1466,34 @@ function FinanceTracker({ userRole = "user" }) {
             alert("Administrator privileges required.");
             return;
         }
-
-        const confirmed =
-            window.confirm(
-                "Delete ALL transactions?\n\n" +
-                "The transaction table will be completely emptied.\n\n" +
-                "This cannot be undone."
-            );
-        if (!confirmed) {
+        const startDate = dateRange && sortedTransactionDates[dateRange[0]];
+        const endDate = dateRange && sortedTransactionDates[dateRange[1]];
+        if (!startDate || !endDate || startDate > endDate) {
+            alert("Select a valid Date Range before clearing transactions.");
             return;
         }
         try {
-            const response =
-                await api.delete("/transactions/");
-            alert(`Deleted ${response.data.deleted_records} transactions.`);
+            const params = { start_date: startDate, end_date: endDate };
+            const preview = await api.get("/transactions/clear-preview", { params });
+            const count = preview.data.count;
+            if (count === 0) {
+                alert(`No transactions found between ${startDate} and ${endDate}. Nothing was deleted.`);
+                return;
+            }
+            const confirmed = window.confirm(
+                `Clear Transactions\n\nDate Range: ${startDate} through ${endDate}\n` +
+                `Transactions to delete: ${count}\n\n` +
+                "This permanently deletes matching transactions only. This cannot be undone."
+            );
+            if (!confirmed) return;
+            const response = await api.delete("/transactions/", {
+                params: { ...params, expected_count: count }
+            });
+            alert(`Deleted ${response.data.deleted_records} transactions from ${startDate} through ${endDate}.`);
             await refreshAllData();
-        }
-        catch (error) {
+        } catch (error) {
             console.error(error);
-            alert("Failed to clear transactions.");
+            alert(error.response?.data?.detail || "Failed to clear transactions.");
         }
     }
     async function handleCsvImport(
@@ -1613,7 +1829,57 @@ function FinanceTracker({ userRole = "user" }) {
             ? activeColumnFilters.every(filter => matchesColumnFilter(transaction, filter))
             : activeColumnFilters.some(filter => matchesColumnFilter(transaction, filter))));
 
-    const totalFilteredAmount =
+      // Compare the transactions currently shown by the active filters.
+      // Same account, same signed amount in cents, and dates at most 3 days apart.
+      const possibleDuplicateIds = (() => {
+          if (!duplicateCheckOn) return new Set();
+          const groups = new Map();
+          for (const row of filteredTransactions) {
+              const dateText = String(row.transaction_date ?? "").slice(0, 10);
+              if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) continue;
+              const date = Date.parse(dateText + "T00:00:00Z");
+              const amount = Number(row.amount);
+              if (!Number.isFinite(date) || !Number.isFinite(amount)) continue;
+              const account = String(row.account_name ?? "");
+              if (!account) continue;
+              const key = JSON.stringify([account, Math.round(amount * 100)]);
+              if (!groups.has(key)) groups.set(key, []);
+              groups.get(key).push({ id: row.id, date });
+          }
+          const ids = new Set();
+          for (const group of groups.values()) {
+              group.sort((a, b) => a.date - b.date);
+              for (let i = 0; i < group.length; i++) {
+                  for (let j = i + 1; j < group.length && group[j].date - group[i].date <= 3 * 86400000; j++) {
+                      if (group[i].id !== group[j].id) {
+                          ids.add(group[i].id);
+                          ids.add(group[j].id);
+                      }
+                  }
+              }
+          }
+          return ids;
+      })();
+            // Highlight groups sharing date, account and description.
+        const possibleSplitIds = (() => {
+            if (!splitCheckOn) return new Set();
+            const groups = new Map();
+            for (const row of filteredTransactions) {
+                const date = String(row.transaction_date ?? "").slice(0, 10);
+                const account = String(row.account_name ?? "");
+                const description = String(row.description ?? "");
+                if (!date || !account || !description) continue;
+                const key = JSON.stringify([date, account, description]);
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push(row.id);
+            }
+            const ids = new Set();
+            for (const group of groups.values()) {
+                if (group.length > 1) group.forEach(id => ids.add(id));
+            }
+            return ids;
+        })();
+      const totalFilteredAmount =
         filteredTransactions.reduce(
             (total, transaction) =>
                 total + (
@@ -1742,108 +2008,16 @@ function FinanceTracker({ userRole = "user" }) {
                     mb: 2
                 }}
             >
-                Version 1.4
+                Version 1.5
             </Typography>
-            <Tooltip
-                title="Transactions will not be imported prior to this date"
-            >
-                <TextField
-                    type="date"
-                    className="ft-control"
-                    label="Import Start Date"
-                    InputLabelProps={{
-                        shrink: true
-                    }}
-                    value={importStartDate}
-                    onChange={(e) =>
-                        setImportStartDate(e.target.value)
-                    }
-                    sx={{ ...controlStyle, width: 160, ml: 2 }}
-                />
-            </Tooltip>
-            <Button
-                variant="contained"
-                color="primary"
-                onClick={openImportDialog}
-                >
-                Import
-            </Button>
-            <Button
-                variant="contained"
-                color="secondary"
-                onClick={() => {
-                    setCategoryManagerOpen(true);
-                }}
-            >
-                Manage Categories
-            </Button>
-
-            <Button
-                variant="contained"
-                color="success"
-                onClick={newTransaction}
-                >
-                Add Transaction
-            </Button>
-              {userRole === "admin" && (
-            <Button
-                variant="contained"
-                color="error"
-                onClick={clearTransactions}
-            >
-                Clear Transactions
-            </Button>
-              )}
-
-
-            <Tooltip
-                title={
-                    `Download ${
-                        filteredTransactions.length
-                    } transactions as CSV`
-                }>
-                <IconButton
-                    color="primary"
-                    onClick={exportTransactions}
-                >
-                    <DownloadIcon />
-                </IconButton>
-            </Tooltip>
-            <Tooltip
-                title="Import transactions from CSV"
-            >
-                <IconButton
-                    color="primary"
-                    component="label"
-                    htmlFor="transaction-import"
-                >
-                    <UploadIcon />
-                </IconButton>
-            </Tooltip>
-
-            <input
-                type="file"
-                accept=".csv"
-                id="transaction-import"
-                style={{ display: "none" }}
-                onChange={handleCsvImport}
-            />
-
-
-<Box
-    sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 5,
-        width: "100%",
-        mb: 3,
-        flexWrap: "wrap"
-    }}
->
+            <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 2, md: 3 },
+                flexWrap: "wrap", width: "100%", mb: 3 }}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 2, md: 3 },
+                    flexWrap: "wrap", flexShrink: 0 }}>
     {/* MONTH SLIDER */}
     <Box
         sx={{
-            width: 200,
+            width: 190,
             px: 2
         }}
     >
@@ -1883,7 +2057,7 @@ function FinanceTracker({ userRole = "user" }) {
     {/* YEAR SLIDER */}
     <Box
         sx={{
-            width: 200,
+            width: 190,
             px: 2
         }}
     >
@@ -1922,9 +2096,79 @@ function FinanceTracker({ userRole = "user" }) {
             className="ft-slider"
             aria-label="Select year"
         />
-    </Box>
-</Box>
+      </Box>
+                </Box>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1,
+                    flexWrap: "wrap", ml: { xs: 0, lg: "auto" } }}>
+            <Tooltip title="Imports transactions from the excel sheet based on those transactions having been previously downloaded from the web. Transactions shown as preliminary are not imported. Duplicates may be created if there have been some manual manipulations of the current list such as manually adding transactions or performing splits.">
+            <Button
+                variant="contained"
+                color="primary"
+                onClick={openImportDialog}
+                >
+                Import
+            </Button>
+            </Tooltip>
+            <Tooltip title="Allows the management of the categories and budget list">
+            <Button
+                variant="contained"
+                color="secondary"
+                onClick={() => {
+                    setCategoryManagerOpen(true);
+                }}
+            >
+                Categories
+            </Button>
+            </Tooltip>
 
+
+              {userRole === "admin" && (
+            <Tooltip title="Deletes transactions as specified in the Date Range filter below">
+            <Button
+                variant="contained"
+                color="error"
+                onClick={clearTransactions}
+            >
+                Clear
+            </Button>
+            </Tooltip>
+              )}
+
+
+            <Tooltip
+                title={
+                    `Download ${
+                        filteredTransactions.length
+                    } transactions as CSV`
+                }>
+                <IconButton
+                    color="primary"
+                    onClick={exportTransactions}
+                >
+                    <DownloadIcon />
+                </IconButton>
+            </Tooltip>
+            <Tooltip
+                title="Import transactions from CSV"
+            >
+                <IconButton
+                    color="primary"
+                    component="label"
+                    htmlFor="transaction-import"
+                >
+                    <UploadIcon />
+                </IconButton>
+            </Tooltip>
+
+                </Box>
+            </Box>
+            <input
+                type="file"
+                accept=".csv"
+                id="transaction-import"
+                style={{ display: "none" }}
+                onChange={handleCsvImport}
+            />
 
 
             {
@@ -1932,79 +2176,19 @@ function FinanceTracker({ userRole = "user" }) {
                     <Box
                         sx={{
                             display: "flex",
+                            flexWrap: "wrap",
+                            alignItems: "stretch",
                             gap: 2,
                             mb: 3
                         }}
                     >
-                        <Card sx={{ minWidth: 220 }}>
-                            <CardContent>
-                                <Typography>
-                                    Income
-                                </Typography>
-                                <Typography
-                                    variant="h5"
-                                >
-                                    $
-                                    {(dashboard?.income ?? 0)
-                                        .toLocaleString()}
-                                </Typography>
-                            </CardContent>
-                        </Card>
-                        <Card sx={{ minWidth: 220 }}>
-                            <CardContent>
-                                <Typography>
-                                    Expenses
-                                </Typography>
-                                <Typography
-                                    variant="h5"
-                                >
-                                    $
-                                    {(dashboard?.expenses ?? 0)
-                                        .toLocaleString()}
-                                </Typography>
-
-                            </CardContent>
-
-                        </Card>
-                        <Card sx={{ minWidth: 220 }}>
-                            <CardContent>
-                                <Typography>
-                                    Net
-                                </Typography>
-
-                                <Typography
-                                    variant="h5"
-                                >
-                                    $
-                                    {(dashboard?.net ?? 0)
-                                        .toLocaleString()}
-                                </Typography>
-
-                            </CardContent>
-                        </Card>
-                        <Card sx={{ minWidth: 220 }}>
-                            <CardContent>
-                                <Typography>
-                                    Transactions
-                                </Typography>
-                                <Typography
-                                    variant="h5"
-                                >
-                                    {
-                                        dashboard.transaction_count
-                                    }
-                                </Typography>
-                            </CardContent>
-                        </Card>
-                    </Box>
-
-
-                )
-            }
-
             <Card
                 sx={{
-                    mb: 2,
+                    minWidth: 0,
+                    flex: "1 1 190px",
+                    textAlign: "center",
+                    display: "flex",
+                    justifyContent: "center",
                     backgroundColor: "#2d3748",
                     color: "white"
                 }}
@@ -2052,6 +2236,73 @@ function FinanceTracker({ userRole = "user" }) {
                     </Typography>
                 </CardContent>
             </Card>
+                        <Card sx={{ minWidth: 0, flex: "1 1 170px", textAlign: "center" }}>
+                            <CardContent>
+                                <Typography>
+                                    Income
+                                </Typography>
+                                <Typography
+                                    variant="h5"
+                                >
+                                    $
+                                    {(dashboard?.income ?? 0)
+                                        .toLocaleString()}
+                                </Typography>
+                            </CardContent>
+                        </Card>
+                        <Card sx={{ minWidth: 0, flex: "1 1 170px", textAlign: "center" }}>
+                            <CardContent>
+                                <Typography>
+                                    Expenses
+                                </Typography>
+                                <Typography
+                                    variant="h5"
+                                >
+                                    $
+                                    {(dashboard?.expenses ?? 0)
+                                        .toLocaleString()}
+                                </Typography>
+
+                            </CardContent>
+
+                        </Card>
+                        <Card sx={{ minWidth: 0, flex: "1 1 170px", textAlign: "center" }}>
+                            <CardContent>
+                                <Typography>
+                                    Net
+                                </Typography>
+
+                                <Typography
+                                    variant="h5"
+                                >
+                                    $
+                                    {(dashboard?.net ?? 0)
+                                        .toLocaleString()}
+                                </Typography>
+
+                            </CardContent>
+                        </Card>
+                        <Card sx={{ minWidth: 0, flex: "1 1 170px", textAlign: "center" }}>
+                            <CardContent>
+                                <Typography>
+                                    Transactions
+                                </Typography>
+                                <Typography
+                                    variant="h5"
+                                >
+                                    {
+                                        dashboard.transaction_count
+                                    }
+                                </Typography>
+                            </CardContent>
+                        </Card>
+                    </Box>
+
+
+                )
+            }
+
+
 
 
 
@@ -2437,6 +2688,7 @@ function FinanceTracker({ userRole = "user" }) {
             </Button>
         </Box>
 
+        <Tooltip title="Transactions before this date will not be imported.">
         <TextField
             label="Import Start Date"
             type="date"
@@ -2444,14 +2696,24 @@ function FinanceTracker({ userRole = "user" }) {
             onChange={(e) =>
                 setImportStartDate(e.target.value)
             }
-            fullWidth
-            slotProps={{
-                inputLabel: {
-                    shrink: true
+            onClick={(e) => {
+                const input = e.currentTarget.querySelector('input[type="date"]');
+                if (input && typeof input.showPicker === 'function') {
+                    try { input.showPicker(); } catch (error) {
+                        // Browser may restrict the native picker; keyboard entry remains available.
+                    }
                 }
+            }}
+            fullWidth
+            className="ft-control"
+            sx={controlStyle}
+            slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: { "aria-label": "Import Start Date calendar selection" }
             }}
             helperText="Transactions before this date will not be imported."
         />
+        </Tooltip>
 
     </DialogContent>
 
@@ -2482,46 +2744,20 @@ function FinanceTracker({ userRole = "user" }) {
                         setEditOpen(false)
                     }
                 >
-                    <DialogTitle>
+                    <DialogTitle sx={{ color: "#172b4d", backgroundColor: "#e3f2fd", fontWeight: 800, fontSize: "1.4rem", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
                         Edit Transaction
+                          <Button size="small" aria-pressed={transactionCalculatorOpen} variant={transactionCalculatorOpen ? "contained" : "outlined"}
+                              sx={{ boxShadow: transactionCalculatorOpen ? "inset 0 3px 7px rgba(0,0,0,.35)" : "none", transform: transactionCalculatorOpen ? "translateY(2px)" : "none" }}
+                              onClick={() => setTransactionCalculatorOpen(value => !value)}>Calculator</Button>
                     </DialogTitle>
-
-                    <DialogContent>
+                      <DialogContent sx={{ position: "relative", minHeight: transactionCalculatorOpen ? 480 : undefined }}>
+                          {transactionCalculatorOpen && <BudgetCalculator onClose={() => setTransactionCalculatorOpen(false)} onUse={requestTransactionAmount} applyLabel="Use for Transaction Amount" />}
                         {selectedRow && (
                             <>
                                 <p>
                                     {selectedRow.description}
                                 </p>
-                            <FormControl fullWidth>
-                                <InputLabel>
-                                    Category
-                                </InputLabel>
-                                <Select
-                                    value={
-                                        selectedRow.category || ""
-                                    }
-                                    label="Category"
-                                    onChange={(e) =>
-                                        setSelectedRow({
-                                            ...selectedRow,
-                                            category:
-                                                e.target.value
-                                        })
-                                    }
-                                >
-                                    {
-                                        categoryList.map(c => (
-                                            <MenuItem
-                                                key={c.id}
-                                                value={c.name}
-                                            >
-                                                {c.name}
-                                            </MenuItem>
 
-                                        ))
-                                    }
-                                </Select>
-                            </FormControl>
                                 <TextField
                                     label="Date"
                                     type="date"
@@ -2531,6 +2767,12 @@ function FinanceTracker({ userRole = "user" }) {
                                         shrink: true
                                     }}
                                     value={selectedRow.transaction_date}
+                                    onClick={(e) => {
+                                        const input = e.currentTarget.querySelector('input[type="date"]');
+                                        if (input && typeof input.showPicker === "function") {
+                                            try { input.showPicker(); } catch (_) { /* Native date entry remains available. */ }
+                                        }
+                                    }}
                                     onChange={(e) =>
                                         setSelectedRow({
                                             ...selectedRow,
@@ -2582,6 +2824,37 @@ function FinanceTracker({ userRole = "user" }) {
                                     }
                                 />
 
+                            <FormControl fullWidth>
+                                <InputLabel>
+                                    Category
+                                </InputLabel>
+                                <Select
+                                    value={
+                                        selectedRow.category || ""
+                                    }
+                                    label="Category"
+                                    onChange={(e) =>
+                                        setSelectedRow({
+                                            ...selectedRow,
+                                            category:
+                                                e.target.value
+                                        })
+                                    }
+                                >
+                                    {
+                                        categoryList.map(c => (
+                                            <MenuItem
+                                                key={c.id}
+                                                value={c.name}
+                                            >
+                                                {c.name}
+                                            </MenuItem>
+
+                                        ))
+                                    }
+                                </Select>
+                            </FormControl>
+
                                 <TextField
                                     label="Notes"
                                     fullWidth
@@ -2602,7 +2875,7 @@ function FinanceTracker({ userRole = "user" }) {
                             </>
                         )}
                     </DialogContent>
-                    <DialogActions>
+                    <DialogActions sx={{ flexWrap: "wrap", gap: 1, justifyContent: "flex-end", px: 2, py: 2 }}>
                         <Button
                             color="warning"
                             variant="contained"
@@ -2616,6 +2889,26 @@ function FinanceTracker({ userRole = "user" }) {
                             Clear Category
                         </Button>
 
+                        <TextField
+                            label="Copies"
+                            type="number"
+                            size="small"
+                            value={duplicateCount}
+                            inputProps={{
+                                min: 1
+                            }}
+                            onChange={(e) =>
+                                setDuplicateCount(
+                                    Number(
+                                        e.target.value
+                                    )
+                                )
+                            }
+                            sx={{
+                                width: 100,
+                                mr: 1
+                            }}
+                        />
                         <Button
                             color="info"
                             variant="contained"
@@ -2639,34 +2932,27 @@ function FinanceTracker({ userRole = "user" }) {
                         </Button>
                         <Button
                             variant="contained"
+                            color="success"
                             onClick={saveTransaction}
                         >
                             Save
                         </Button>
-                        <TextField
-                            label="Copies"
-                            type="number"
-                            size="small"
-                            value={duplicateCount}
-                            inputProps={{
-                                min: 1
-                            }}
-                            onChange={(e) =>
-                                setDuplicateCount(
-                                    Number(
-                                        e.target.value
-                                    )
-                                )
-                            }
-                            sx={{
-                                width: 100,
-                                mr: 1
-                            }}
-                        />
+
 
                     </DialogActions>
 
                 </Dialog>
+                  <Dialog open={pendingTransactionAmount !== null} onClose={() => setPendingTransactionAmount(null)} maxWidth="xs" fullWidth>
+                      <DialogTitle>Confirm Transaction Amount</DialogTitle>
+                      <DialogContent dividers>
+                          <Typography>Apply <strong>{moneyLabel(pendingTransactionAmount?.value)}</strong> to transaction <strong>{pendingTransactionAmount?.description || "New Transaction"}</strong>?</Typography>
+                          <Typography variant="body2" sx={{ mt: 2, color: "text.secondary" }}>This updates the Amount field only. Click Save to save the transaction.</Typography>
+                      </DialogContent>
+                      <DialogActions>
+                          <Button onClick={() => setPendingTransactionAmount(null)}>Cancel</Button>
+                          <Button variant="contained" color="success" onClick={confirmTransactionAmount}>OK</Button>
+                      </DialogActions>
+                  </Dialog>
                     <Dialog
                         open={categoryManagerOpen}
                         onClose={() =>
@@ -2700,7 +2986,8 @@ function FinanceTracker({ userRole = "user" }) {
                             }
                         </Typography>
                     </DialogTitle>
-                    <DialogContent>
+                    <DialogContent sx={{position:"relative"}}>
+                        {calculatorOpen && <BudgetCalculator onClose={()=>setCalculatorOpen(false)} onUse={requestCalculatorBudget} />} 
                         <Box
                             sx={{
                                 display: "flex",
@@ -2722,6 +3009,27 @@ function FinanceTracker({ userRole = "user" }) {
                                 >
                                     New Category
                                 </Button>
+                                <Tooltip title={calculatorOpen ? "Hide calculator" : "Show calculator"}>
+                                    <Button variant={calculatorOpen ? "contained" : "outlined"}
+                                        color={calculatorOpen ? "primary" : "inherit"}
+                                        aria-pressed={calculatorOpen}
+                                        sx={{ ml: 1, mb: 2, fontWeight: calculatorOpen ? 800 : 500,
+                                            boxShadow: calculatorOpen ? "inset 0 3px 7px rgba(0,0,0,0.35)" : "none",
+                                            transform: calculatorOpen ? "translateY(2px)" : "none" }}
+                                        onClick={() => setCalculatorOpen(v => !v)}>Calculator</Button>
+                                </Tooltip>
+                                  {userRole === "admin" && (
+                                      <Button variant="contained" color="error" sx={{ ml: 1, mb: 2 }}
+                                          onClick={() => { setDeleteAllText(""); setDeleteAllOpen(true); }}>
+                                          Delete All Categories
+                                      </Button>
+                                  )}
+                                {userRole === "admin" && (
+                                    <Button variant="contained" color="warning" sx={{ ml: 1, mb: 2 }}
+                                        onClick={() => { setReassignAllText(""); setReassignAllOpen(true); }}>
+                                        Reassign All Categories
+                                    </Button>
+                                )}
                                 <Tooltip
                                     title="Export Categories to CSV"
                                 >
@@ -2734,6 +3042,15 @@ function FinanceTracker({ userRole = "user" }) {
                                         <DownloadIcon />
                                     </IconButton>
                                 </Tooltip>
+                                  <Tooltip title="Import new categories from CSV (existing categories are skipped)">
+                                      <span>
+                                          <IconButton color="primary" component="label" disabled={categoryImporting}>
+                                              <UploadIcon />
+                                              <input type="file" accept=".csv,text/csv" hidden
+                                                  onChange={importCategoriesCsv} />
+                                          </IconButton>
+                                      </span>
+                                  </Tooltip>
                                 <DataGrid
                                     rows={categoryList}
                                     columns={[
@@ -2801,7 +3118,7 @@ function FinanceTracker({ userRole = "user" }) {
                                         pagination: {
                                             paginationModel: {
                                                 page: 0,
-                                                pageSize: 10
+                                                pageSize: 50
                                             }
                                         }
                                     }}
@@ -2944,7 +3261,7 @@ function FinanceTracker({ userRole = "user" }) {
                                             <Button
                                                 variant="contained"
                                                 color="error"
-                                                onClick={deleteCategory}
+                                                onClick={requestCategoryDelete}
                                             >
                                                 Delete
                                             </Button>
@@ -3158,6 +3475,92 @@ function FinanceTracker({ userRole = "user" }) {
 
             </Box>
 
+                <Dialog open={Boolean(pendingCalculatorBudget)} onClose={() => setPendingCalculatorBudget(null)} maxWidth="xs" fullWidth>
+                    <DialogTitle>Confirm Monthly Budget</DialogTitle>
+                    <DialogContent dividers>
+                        <Typography>Apply <strong>{Number(pendingCalculatorBudget?.value ?? 0).toLocaleString("en-US", {style:"currency",currency:"USD"})}</strong> as the monthly budget for category <strong>{pendingCalculatorBudget?.categoryName}</strong>?</Typography>
+                        <Typography variant="body2" sx={{mt:2,color:"text.secondary"}}>This updates the budget field only. Click Save in Manage Categories to save it to the database.</Typography>
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={() => setPendingCalculatorBudget(null)}>Cancel</Button>
+                        <Button variant="contained" color="success" onClick={confirmCalculatorBudget}>OK</Button>
+                    </DialogActions>
+                </Dialog>
+              <Dialog
+                  open={Boolean(categoryDeleteTarget)}
+                  onClose={closeCategoryDeleteDialog}
+                  maxWidth="sm"
+                  fullWidth
+              >
+                  <DialogTitle>Delete Category</DialogTitle>
+                  <DialogContent dividers>
+                      <Typography sx={{ mb: 2 }}>
+                          You are about to delete the category <strong>{categoryDeleteTarget?.name}</strong>.
+                          All keywords belonging to this category will also be deleted.
+                      </Typography>
+                      <Typography sx={{ mb: 2 }}>
+                          Type <strong>DELETE</strong> exactly to confirm.
+                      </Typography>
+                      <TextField
+                          autoFocus
+                          fullWidth
+                          label="Type DELETE to confirm"
+                          value={categoryDeleteText}
+                          onChange={(event) => setCategoryDeleteText(event.target.value)}
+                          disabled={categoryDeleting}
+                          inputProps={{ autoComplete: "off" }}
+                      />
+                  </DialogContent>
+                  <DialogActions>
+                      <Button onClick={closeCategoryDeleteDialog} disabled={categoryDeleting}>Cancel</Button>
+                      <Button
+                          variant="contained"
+                          color="error"
+                          disabled={categoryDeleteText !== "DELETE" || categoryDeleting}
+                          onClick={deleteCategory}
+                      >
+                          {categoryDeleting ? "Deleting..." : "Delete Category"}
+                      </Button>
+                  </DialogActions>
+              </Dialog>
+              <Dialog open={userRole === "admin" && reassignAllOpen}
+                  onClose={() => { if (!reassignAllBusy) setReassignAllOpen(false); }} maxWidth="sm" fullWidth>
+                  <DialogTitle sx={{ fontWeight: 800 }}>Reassign All Transaction Categories?</DialogTitle>
+                  <DialogContent dividers>
+                      <Typography sx={{ mb: 2 }}>
+                          All transactions will be checked against category keywords in their descriptions.
+                          Matching transactions may have their existing categories replaced. Transactions without
+                          a keyword match keep their current category. Back up your database first.
+                      </Typography>
+                      <Typography sx={{ mb: 2 }}>Type <strong>REASSIGN</strong> exactly to continue.</Typography>
+                      <TextField fullWidth autoFocus label="Type REASSIGN" value={reassignAllText}
+                          onChange={e => setReassignAllText(e.target.value)} disabled={reassignAllBusy} />
+                  </DialogContent>
+                  <DialogActions>
+                      <Button disabled={reassignAllBusy} onClick={() => setReassignAllOpen(false)}>Cancel</Button>
+                      <Button variant="contained" color="warning"
+                          disabled={reassignAllBusy || reassignAllText !== "REASSIGN"}
+                          onClick={reassignAllCategories}>Reassign All Categories</Button>
+                  </DialogActions>
+              </Dialog>
+              <Dialog open={userRole === "admin" && deleteAllOpen}
+                  onClose={() => { if (!deleteAllBusy) setDeleteAllOpen(false); }} maxWidth="sm" fullWidth>
+                  <DialogTitle sx={{ color: "#b71c1c", fontWeight: 800 }}>Delete ALL Categories and Keywords?</DialogTitle>
+                  <DialogContent dividers>
+                      <Typography sx={{ mb: 2 }}>
+                          This permanently deletes all {categoryList.length} categories and their keywords.
+                          Transactions will remain, but their deleted category assignments will be cleared.
+                      </Typography>
+                      <Typography sx={{ mb: 2 }}>Type <strong>DELETE ALL</strong> exactly to continue.</Typography>
+                      <TextField fullWidth autoFocus label="Type DELETE ALL" value={deleteAllText}
+                          onChange={e => setDeleteAllText(e.target.value)} disabled={deleteAllBusy} />
+                  </DialogContent>
+                  <DialogActions>
+                      <Button disabled={deleteAllBusy} onClick={() => setDeleteAllOpen(false)}>Cancel</Button>
+                      <Button variant="contained" color="error" disabled={deleteAllBusy || deleteAllText !== "DELETE ALL"}
+                          onClick={deleteAllCategories}>Delete All Categories</Button>
+                  </DialogActions>
+              </Dialog>
             <Dialog
                 open={budgetDetailOpen}
                 onClose={closeBudgetDetail}
@@ -3406,7 +3809,28 @@ function FinanceTracker({ userRole = "user" }) {
                     }
                 }}>
                     <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap", mb: columnFilters.length ? 2 : 0 }}>
-                        <Button variant="contained" onClick={addColumnFilter}>Add Column Filter</Button>
+                        <Button variant="contained" color="success" size="small" onClick={newTransaction} sx={{ px: 1.5, whiteSpace: "nowrap" }}>Add Transaction</Button>
+                          <Tooltip title="Highlight possible duplicates: same account and signed amount, transaction dates within 3 days. Click again to turn off.">
+                              <Button variant={duplicateCheckOn ? "contained" : "outlined"} size="small"
+                                  aria-pressed={duplicateCheckOn} onClick={() => setDuplicateCheckOn(v => !v)}
+                                  sx={{ px: 1.5, whiteSpace: "nowrap", color: duplicateCheckOn ? "#fff" : "#7e22ce",
+                                      bgcolor: duplicateCheckOn ? "#7e22ce" : "transparent", borderColor: "#7e22ce",
+                                      boxShadow: duplicateCheckOn ? "inset 0 3px 7px rgba(0,0,0,.35)" : "none",
+                                      "&:hover": { bgcolor: duplicateCheckOn ? "#6b21a8" : "#f3e8ff" } }}>
+                                  Duplicate Check
+                              </Button>
+                          </Tooltip>
+                                                  <Tooltip title="Highlight possible splits with the same date, account, and description. Click again to turn off.">
+                              <Button variant={splitCheckOn ? "contained" : "outlined"} size="small"
+                                  aria-pressed={splitCheckOn} onClick={() => setSplitCheckOn(v => !v)}
+                                  sx={{ px: 1.5, whiteSpace: "nowrap", color: splitCheckOn ? "#fff" : "#795548",
+                                      bgcolor: splitCheckOn ? "#795548" : "transparent", borderColor: "#795548",
+                                      boxShadow: splitCheckOn ? "inset 0 3px 7px rgba(0,0,0,.35)" : "none",
+                                      "&:hover": { bgcolor: splitCheckOn ? "#5d4037" : "#efebe9" } }}>
+                                  Split Check
+                              </Button>
+                          </Tooltip>
+                          <Button variant="contained" size="small" onClick={addColumnFilter} sx={{ px: 1.5, whiteSpace: "nowrap" }}>Add Column Filter</Button>
                         <FormControl size="small" sx={{ minWidth: 120 }}>
                             <InputLabel>Match</InputLabel>
                             <Select value={columnFilterLogic} label="Match"
@@ -3452,6 +3876,14 @@ function FinanceTracker({ userRole = "user" }) {
                         </Box>;
                     })}
                 </Box>
+            <Box sx={{display:"flex",justifyContent:"flex-end",gap:2,flexWrap:"wrap",mb:1,color:"var(--ft-text)"}}>
+                {[["#fff9c4","Yellow: No category assigned"],["#f59e0b","Orange: Imported today"],["#c084fc","Purple: Possible duplicates"],["#a1887f","Brown: Possible splits"]].map(([color,label]) => (
+                    <Box key={label} sx={{display:"flex",alignItems:"center",gap:0.75}}>
+                        <Box sx={{width:16,height:16,bgcolor:color,border:"1px solid #888",borderRadius:0.5}} />
+                        <Typography variant="caption" sx={{color:"inherit"}}>{label}</Typography>
+                    </Box>
+                ))}
+            </Box>
             <div
                 style={{
                     height: 750
@@ -3476,13 +3908,16 @@ function FinanceTracker({ userRole = "user" }) {
                         setEditOpen(true);
                     }}
                     pageSizeOptions={[25,50,100]}
-                    getRowClassName={(params) => {
-                        if (
-                            !params.row.category ||
+                      getRowClassName={(params) => {
+                          if (splitCheckOn && possibleSplitIds.has(params.row.id)) return "possible-split";
+                            if (duplicateCheckOn && possibleDuplicateIds.has(params.row.id)) return "possible-duplicate";
+                          if (
+                              !params.row.category ||
                             params.row.category.trim() === ""
                         ) {
                             return "missing-category";
                         }
+                        if (String(params.row.imported_date ?? "").slice(0, 10) === new Intl.DateTimeFormat("en-CA", {timeZone:"America/Detroit",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())) return "imported-today";
                         return (
                             params.indexRelativeToCurrentPage % 2 === 0
                                 ? "even-row"
@@ -3521,6 +3956,9 @@ function FinanceTracker({ userRole = "user" }) {
                         "& .missing-category": {
                             backgroundColor: "#fff9c4"
                         },
+                        "& .imported-today": { backgroundColor: "#f59e0b" },
+                          "& .possible-duplicate": { backgroundColor: "#c084fc" },
+                            "& .possible-split": { backgroundColor: "#a1887f" },
                         "& .MuiDataGrid-row:hover": {
                             backgroundColor: "#e8f0fe !important"
                         }

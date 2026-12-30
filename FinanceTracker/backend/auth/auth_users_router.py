@@ -19,7 +19,7 @@ router = APIRouter(prefix="/auth/users", tags=["User Management"])
 
 class CreateUserRequest(BaseModel):
     username: str = Field(min_length=1, max_length=100)
-    password: str = Field(min_length=12, max_length=256)
+    password: str = Field(min_length=8, max_length=256)
     role: str = "user"
 
 
@@ -29,7 +29,7 @@ class UpdateUserRequest(BaseModel):
 
 
 class ResetPasswordRequest(BaseModel):
-    password: str = Field(min_length=12, max_length=256)
+    password: str = Field(min_length=8, max_length=256)
 
 
 def public_user(user: User):

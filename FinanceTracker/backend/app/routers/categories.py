@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from auth.auth_users_router import require_admin
 from fastapi import Depends
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -147,6 +148,40 @@ def add_keyword(
     db.commit()
     db.refresh(record)
     return record
+
+@router.post("/reassign-all")
+def reassign_all_categories(
+        db: Session = Depends(get_db),
+        _admin = Depends(require_admin)
+):
+    """Assign by longest matching keyword; ties use category name, then ID."""
+    categories = db.query(Category).all()
+    keywords = db.query(CategoryKeyword).all()
+    names = {c.id: c.name for c in categories}
+    rules = sorted(
+        [(k.keyword.strip().casefold(), k.category_id) for k in keywords
+         if k.keyword and k.keyword.strip() and k.category_id in names],
+        key=lambda x: (-len(x[0]), names[x[1]].casefold(), x[1])
+    )
+    updated = unchanged = unmatched = 0
+    try:
+        for transaction in db.query(Transaction).yield_per(500):
+            description = (transaction.description or "").casefold()
+            match = next((names[category_id] for keyword, category_id in rules
+                          if keyword in description), None)
+            if match is None:
+                unmatched += 1
+            elif transaction.category == match:
+                unchanged += 1
+            else:
+                transaction.category = match
+                updated += 1
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"updated": updated, "unchanged": unchanged, "unmatched": unmatched}
+
 
 @router.post("/{category_id}/reassign")
 def reassign_category(
@@ -348,20 +383,24 @@ def delete_keyword(
 
 @router.delete("/")
 def clear_categories(
-        db: Session = Depends(get_db)
+        db: Session = Depends(get_db),
+        _admin = Depends(require_admin)
 ):
-
-    deleted = (
-        db.query(Category)
-        .delete()
-    )
-
-    db.commit()
-
-    return {
-        "message": "Categories cleared",
-        "deleted_records": deleted
-    }
+    # Delete keywords and category records atomically, leaving transactions intact.
+    try:
+        category_names = [name for (name,) in db.query(Category.name).all()]
+        keywords_deleted = db.query(CategoryKeyword).delete(synchronize_session=False)
+        if category_names:
+            db.query(Transaction).filter(Transaction.category.in_(category_names)).update(
+                {Transaction.category: None}, synchronize_session=False
+            )
+        categories_deleted = db.query(Category).delete(synchronize_session=False)
+        db.commit()
+        return {"success": True, "deleted_records": categories_deleted,
+                "deleted_keywords": keywords_deleted}
+    except Exception:
+        db.rollback()
+        raise
 
 @router.get("/export")
 def export_categories(
