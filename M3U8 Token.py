@@ -187,16 +187,19 @@ if groupwatch == "1":
     get_token("KOLR 10 Missouri","https://www.ozarksfirst.com/live-stream/","rendition.m3u8?track=",10,"w")
     get_token("DC News Now Shennekia Grimshaw","https://www.dcnewsnow.com/dc-news-now-live-stream/","rendition.m3u8?track=",10,"w")
 
-elif groupwatch == "2":
-    get_token("WAVY-TV Norfolk VA","https://www.wavy.com/video-center/live-stream/","rendition.m3u8?track=",15,"w")
-    get_token("KRON 4","https://www.kron4.com/watch-kron4-news-online/","rendition.m3u8?track=",20,"w")
-    get_token("WTNH Afternoons","https://www.wtnh.com/watch-live/","rendition.m3u8?track=video",15,"w")
-    #get_token("Wood TV 8","https://www.woodtv.com/live-streaming-video/","rendition.m3u8?track=video",15,"w")
     filelocation = "\\" + "\\" + "192.168.2.20" + "\\Documents\\Channels\\"
     media_path = filelocation + "QuickChannels.m3u"
     quick_run("WOIO Cleveland 19",find_url("WOIO"),"w")
     quick_run("Fox 6 Milwaukee", find_url("WITI FOX 6"), "a")
     quick_run("WVUE Fox 8 New Orleans", find_url("WVUE"), "a")
+    # Launch VLC
+    subprocess.Popen([vlc_path, media_path])
+elif groupwatch == "2":
+    get_token("WAVY-TV Norfolk VA","https://www.wavy.com/video-center/live-stream/","rendition.m3u8?track=",15,"w")
+    get_token("KRON 4","https://www.kron4.com/watch-kron4-news-online/","rendition.m3u8?track=",20,"w")
+    get_token("WTNH Afternoons","https://www.wtnh.com/watch-live/","rendition.m3u8?track=video",15,"w")
+    #get_token("Wood TV 8","https://www.woodtv.com/live-streaming-video/","rendition.m3u8?track=video",15,"w")
+
 
 elif groupwatch == "3":
     filelocation = "\\" + "\\" + "192.168.2.20" + "\\Documents\\Channels\\"

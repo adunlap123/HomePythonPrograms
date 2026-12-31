@@ -1696,7 +1696,7 @@ function FinanceTracker({ userRole = "user" }) {
             description: "",
             amount: 0,
             category: "",
-            notes: ""
+            notes: "Manually added"
         });
         setEditOpen(true);
     }
@@ -3911,13 +3911,14 @@ function FinanceTracker({ userRole = "user" }) {
                       getRowClassName={(params) => {
                           if (splitCheckOn && possibleSplitIds.has(params.row.id)) return "possible-split";
                             if (duplicateCheckOn && possibleDuplicateIds.has(params.row.id)) return "possible-duplicate";
+                          // Imported today takes priority over a missing category.
+                          if (String(params.row.imported_date ?? "").slice(0, 10) === new Intl.DateTimeFormat("en-CA", {timeZone:"America/Detroit",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())) return "imported-today";
                           if (
                               !params.row.category ||
-                            params.row.category.trim() === ""
-                        ) {
-                            return "missing-category";
-                        }
-                        if (String(params.row.imported_date ?? "").slice(0, 10) === new Intl.DateTimeFormat("en-CA", {timeZone:"America/Detroit",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())) return "imported-today";
+                              params.row.category.trim() === ""
+                          ) {
+                              return "missing-category";
+                          }
                         return (
                             params.indexRelativeToCurrentPage % 2 === 0
                                 ? "even-row"

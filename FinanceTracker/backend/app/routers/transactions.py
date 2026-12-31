@@ -5,6 +5,7 @@ from database import get_db
 from auth.auth_dependencies import require_admin
 from datetime import date
 from datetime import datetime
+from decimal import Decimal
 from app.models.transaction import Transaction
 from app.schemas.transaction import (
     TransactionCreate,
@@ -183,6 +184,11 @@ def duplicate_transaction(
         return {
             "error": "Transaction not found"
         }
+    original_amount = Decimal(str(record.amount or 0))
+    formatted_amount = f"{'-' if original_amount < 0 else ''}${abs(original_amount):,.2f}"
+    clone_note = f"Cloned from {record.description} {formatted_amount}"
+    original_notes = (record.notes or "").strip()
+    duplicate_notes = f"{original_notes}\n{clone_note}" if original_notes else clone_note
     inserted = 0
     for _ in range(count):
         copy = Transaction(
@@ -199,7 +205,7 @@ def duplicate_transaction(
             category=
                 record.category,
             notes=
-                record.notes
+                duplicate_notes
         )
         db.add(copy)
         inserted += 1
